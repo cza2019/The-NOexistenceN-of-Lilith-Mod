@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace LilithMod;
@@ -114,7 +113,11 @@ internal static class MusicPlayerLocator
             return Path.GetFullPath(cachedPath!);
         }
 
+#if NETFRAMEWORK
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+#else
         if (OperatingSystem.IsWindows())
+#endif
         {
             foreach (string candidate in RegistryAppPaths(executableName))
             {
@@ -153,7 +156,7 @@ internal static class MusicPlayerLocator
         string? executable = Locate(player, cachedPath);
         if (!string.IsNullOrWhiteSpace(executable))
         {
-            yield return new MusicLaunchTarget(MusicLaunchKind.Executable, executable);
+            yield return new MusicLaunchTarget(MusicLaunchKind.Executable, executable!);
         }
 
         foreach (string appUserModelId in StoreAppUserModelIds(player))
@@ -187,16 +190,16 @@ internal static class MusicPlayerLocator
     internal static string NormalizeDisplayIcon(string? value)
     {
         string text = (value ?? string.Empty).Trim();
-        if (text.StartsWith('"'))
+        if (text.Length > 0 && text[0] == '"')
         {
             int closingQuote = text.IndexOf('"', 1);
             return closingQuote > 1 ? text.Substring(1, closingQuote - 1) : text.Trim('"');
         }
 
         int iconIndex = text.LastIndexOf(',');
-        if (iconIndex > 1 && int.TryParse(text[(iconIndex + 1)..].Trim(), out _))
+        if (iconIndex > 1 && int.TryParse(text.Substring(iconIndex + 1).Trim(), out _))
         {
-            text = text[..iconIndex];
+            text = text.Substring(0, iconIndex);
         }
         return text.Trim().Trim('"');
     }
@@ -207,20 +210,20 @@ internal static class MusicPlayerLocator
         return player switch
         {
             ExternalMusicPlayer.QqMusic =>
-                name.Contains("QQMusic", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("QQ Music", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("QQ\u97f3\u4e50", StringComparison.OrdinalIgnoreCase),
+                name.IndexOf("QQMusic", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("QQ Music", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("QQ\u97f3\u4e50", StringComparison.OrdinalIgnoreCase) >= 0,
             ExternalMusicPlayer.NeteaseCloudMusic =>
-                name.Contains("CloudMusic", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("NetEase", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("\u7f51\u6613\u4e91\u97f3\u4e50", StringComparison.OrdinalIgnoreCase),
-            ExternalMusicPlayer.Spotify => name.Contains("Spotify", StringComparison.OrdinalIgnoreCase),
+                name.IndexOf("CloudMusic", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("NetEase", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("\u7f51\u6613\u4e91\u97f3\u4e50", StringComparison.OrdinalIgnoreCase) >= 0,
+            ExternalMusicPlayer.Spotify => name.IndexOf("Spotify", StringComparison.OrdinalIgnoreCase) >= 0,
             ExternalMusicPlayer.AppleMusic =>
-                name.Contains("Apple Music", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("AppleMusic", StringComparison.OrdinalIgnoreCase),
+                name.IndexOf("Apple Music", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("AppleMusic", StringComparison.OrdinalIgnoreCase) >= 0,
             ExternalMusicPlayer.AmazonMusic =>
-                name.Contains("Amazon Music", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("AmazonMusic", StringComparison.OrdinalIgnoreCase),
+                name.IndexOf("Amazon Music", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("AmazonMusic", StringComparison.OrdinalIgnoreCase) >= 0,
             _ => false
         };
     }
@@ -248,7 +251,9 @@ internal static class MusicPlayerLocator
         }
     }
 
-    [SupportedOSPlatform("windows")]
+#if NET5_0_OR_GREATER
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
     private static IEnumerable<string> RegistryAppPaths(string executableName)
     {
         foreach (RegistryHive hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
@@ -276,7 +281,9 @@ internal static class MusicPlayerLocator
         }
     }
 
-    [SupportedOSPlatform("windows")]
+#if NET5_0_OR_GREATER
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
     private static IEnumerable<MusicInstallRecord> RegistryInstallRecords()
     {
         foreach (RegistryHive hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })

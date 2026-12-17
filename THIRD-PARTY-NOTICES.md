@@ -3,19 +3,15 @@
 Windows 发布包捆绑以下运行组件，玩家无需另行安装。各组件仍受其原许可证约束，
 不属于本项目根目录 MIT 许可证的重新授权范围。
 
-## BepInEx 6 IL2CPP
+## BepInEx 5 Mono
 
-- 用途：随 Unity IL2CPP 游戏启动并加载 Mod 插件。
-- 版本：6.0.0-be.769。
-- 许可证：GNU Lesser General Public License v2.1。
-- 发布包附带：`BepInEx-LICENSE.txt`。
+- BepInEx 5.4.23.6 Windows x64 加载插件，随包附带 `BepInEx-LICENSE.txt`。
+- 来源为 [BepInEx 官方发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)。
 
-## Unity 2021.3.45 基础类库
+## Mono 与 Json.NET
 
-- 用途：供 BepInEx在玩家电脑上首次生成 IL2CPP互操作程序集，避免首次启动依赖外部下载。
-- 来源：BepInEx Unity基础类库服务所提供的 `2021.3.45.zip`。
-- 权利归属：Unity相关名称、程序集和组件的权利归其各自权利人所有。
-- 发布包位置：`BepInEx/unity-libs/2021.3.45.zip`；该文件不属于本项目 MIT许可证的重新授权范围。
+- `BepInEx/mono` 中的 Windows Mono 基础类库来自 Unity 2021.3.45f1 的 `unityjit-win32`，用于补齐游戏裁剪掉的 .NET 接口。随包附带 `Mono-LICENSE.txt`。
+- Newtonsoft.Json 13.0.3 用于读写配置和本地通信，随包附带 `Newtonsoft.Json-LICENSE.md`。
 
 ## Node.js
 
@@ -26,7 +22,7 @@ Windows 发布包捆绑以下运行组件，玩家无需另行安装。各组件
 
 ## Microsoft .NET Runtime 与 Windows SDK 组件
 
-- 用途：BepInEx CoreCLR，以及自包含的 Windows 媒体会话桥接与 grounding viewer。
+- 用途：自包含的 Windows 媒体会话桥接与 grounding viewer。
 - 许可证：对应 Microsoft .NET、Windows SDK 及第三方组件许可。
 - 发布包附带：`DotNet-LICENSE.txt` 与 `DotNet-ThirdPartyNotices.txt`。
 

@@ -12,8 +12,8 @@ internal static class PlayerLineOptionsCompat
 
     internal static bool TryShow(
         PlayerLineController controller,
-        Il2CppSystem.Collections.Generic.IReadOnlyList<string> options,
-        Il2CppSystem.Action<int> onSelected)
+        System.Collections.Generic.IReadOnlyList<string> options,
+        System.Action<int> onSelected)
     {
         MethodInfo? method = Resolve();
         if (method is null)

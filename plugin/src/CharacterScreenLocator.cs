@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using UnityEngine;
 
 namespace LilithMod;
@@ -23,7 +22,7 @@ internal static class CharacterScreenLocator
 {
     public static ICharacterScreenLocator Create()
     {
-        return OperatingSystem.IsWindows()
+        return Environment.OSVersion.Platform == PlatformID.Win32NT
             ? new WindowsCharacterScreenLocator()
             : new UnavailableCharacterScreenLocator();
     }
@@ -43,13 +42,8 @@ internal static class CharacterScreenLocator
     }
 }
 
-[SupportedOSPlatform("windows")]
 internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
 {
-    private const int SmXVirtualScreen = 76;
-    private const int SmYVirtualScreen = 77;
-    private const int SmCxVirtualScreen = 78;
-    private const int SmCyVirtualScreen = 79;
     private const uint MonitorDefaultToNull = 0;
     private const uint MonitorDefaultToNearest = 2;
 
@@ -58,8 +52,7 @@ internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
         placement = default;
         try
         {
-            if (!CharacterController.TryGetCharacterDesktopPoint(out int desktopX, out int desktopY)
-                || !TryGetVirtualDesktop(out NativeRect desktop, out float scaleX, out float scaleY))
+            if (!CharacterController.TryGetCharacterDesktopPoint(out int desktopX, out int desktopY))
             {
                 return false;
             }
@@ -74,13 +67,10 @@ internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
             }
 
             NativeRect work = info.Work;
-            float virtualBottom = desktop.Bottom;
-            placement = new CharacterScreenPlacement(
-                (desktopX - desktop.Left) * scaleX,
-                (work.Left - desktop.Left) * scaleX,
-                (virtualBottom - work.Bottom) * scaleY,
-                (work.Right - desktop.Left) * scaleX,
-                (virtualBottom - work.Top) * scaleY);
+            Vector2 character = LilithWindow.DesktopToUnityScreen(desktopX, desktopY);
+            Vector2 min = LilithWindow.DesktopToUnityScreen(work.Left, work.Bottom);
+            Vector2 max = LilithWindow.DesktopToUnityScreen(work.Right, work.Top);
+            placement = new CharacterScreenPlacement(character.x, min.x, min.y, max.x, max.y);
             return true;
         }
         catch
@@ -93,12 +83,9 @@ internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
     {
         try
         {
-            if (!TryGetVirtualDesktop(out NativeRect desktop, out float scaleX, out float scaleY))
-            {
-                return false;
-            }
-            int desktopX = desktop.Left + (int)Math.Round(screenX / scaleX);
-            int desktopY = desktop.Bottom - (int)Math.Round(screenY / scaleY);
+            Vector2 point = LilithWindow.UnityScreenToDesktop(screenX, screenY);
+            int desktopX = (int)Math.Round(point.x);
+            int desktopY = (int)Math.Round(point.y);
             return MonitorFromPoint(
                 new NativePoint { X = desktopX, Y = desktopY },
                 MonitorDefaultToNull) != IntPtr.Zero;
@@ -107,27 +94,6 @@ internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
         {
             return false;
         }
-    }
-
-    private static bool TryGetVirtualDesktop(
-        out NativeRect desktop,
-        out float scaleX,
-        out float scaleY)
-    {
-        int left = GetSystemMetrics(SmXVirtualScreen);
-        int top = GetSystemMetrics(SmYVirtualScreen);
-        int width = GetSystemMetrics(SmCxVirtualScreen);
-        int height = GetSystemMetrics(SmCyVirtualScreen);
-        desktop = new NativeRect
-        {
-            Left = left,
-            Top = top,
-            Right = left + width,
-            Bottom = top + height
-        };
-        scaleX = width > 0 ? Screen.width / (float)width : 0f;
-        scaleY = height > 0 ? Screen.height / (float)height : 0f;
-        return width > 0 && height > 0 && scaleX > 0f && scaleY > 0f;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -154,9 +120,6 @@ internal sealed class WindowsCharacterScreenLocator : ICharacterScreenLocator
         public NativeRect Work;
         public uint Flags;
     }
-
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int index);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);

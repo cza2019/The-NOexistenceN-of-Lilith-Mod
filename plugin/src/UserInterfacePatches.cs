@@ -17,7 +17,7 @@ internal static class UserInterfacePatches
     private static DialogueBubbleUI? _cachedDialogueBubble;
     private static float _nextDialogueBubbleLookup;
     private static string _autonomousDialogueLine = string.Empty;
-    private static Il2CppSystem.Action<int>? _chatSelection;
+    private static System.Action<int>? _chatSelection;
     private static bool _rightButtonWasDown;
     private static bool _leftButtonWasDown;
     private static bool _f8WasDown;
@@ -41,10 +41,6 @@ internal static class UserInterfacePatches
     private const int VkLbutton = 0x01;
     private const int VkRbutton = 0x02;
     private const int VkF8 = 0x77;
-    private const int SmXvirtualscreen = 76;
-    private const int SmYvirtualscreen = 77;
-    private const int SmCxvirtualscreen = 78;
-    private const int SmCyvirtualscreen = 79;
 
     internal static void SetCompanionDialogueScope(bool active)
     {
@@ -67,12 +63,9 @@ internal static class UserInterfacePatches
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out NativePoint point);
 
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int index);
-
     internal static bool PollChatHotkey()
     {
-        if (!OperatingSystem.IsWindows())
+        if (Environment.OSVersion.Platform != PlatformID.Win32NT)
         {
             return false;
         }
@@ -296,24 +289,12 @@ internal static class UserInterfacePatches
     private static bool TryGetWindowsCursorUnityPoint(out Vector3 point)
     {
         point = Vector3.zero;
-        if (!OperatingSystem.IsWindows() || !GetCursorPos(out NativePoint cursor))
+        if (Environment.OSVersion.Platform != PlatformID.Win32NT || !GetCursorPos(out NativePoint cursor))
         {
             return false;
         }
 
-        int virtualX = GetSystemMetrics(SmXvirtualscreen);
-        int virtualY = GetSystemMetrics(SmYvirtualscreen);
-        int virtualWidth = GetSystemMetrics(SmCxvirtualscreen);
-        int virtualHeight = GetSystemMetrics(SmCyvirtualscreen);
-        if (virtualWidth <= 0 || virtualHeight <= 0)
-        {
-            return false;
-        }
-
-        point = new Vector3(
-            cursor.X - virtualX,
-            virtualY + virtualHeight - cursor.Y,
-            0f);
+        point = LilithWindow.DesktopToUnityScreen(cursor.X, cursor.Y);
         return true;
     }
 
@@ -460,13 +441,13 @@ internal static class UserInterfacePatches
             LilithModPlugin.PluginLog.LogWarning("Character right-click menu has no PlayerLineController");
             return;
         }
-        var options = new Il2CppSystem.Collections.Generic.List<string>();
+        var options = new System.Collections.Generic.List<string>();
         options.Add(ModLocalization.T("menu.chat"));
         options.Add(ModLocalization.T("menu.listen_music"));
         _chatSelection ??= (System.Action<int>)OnChatSelected;
         bool shown = PlayerLineOptionsCompat.TryShow(
             handler._playerLineController,
-            options.Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<string>>(),
+            options,
             _chatSelection);
         if (!shown)
         {
@@ -707,7 +688,7 @@ internal static class UserInterfacePatches
                     continue;
                 }
                 CanvasRenderer renderer = label.canvasRenderer;
-                if (renderer is not null && renderer.GetAlpha() <= 0.01f)
+                if (renderer is not null && renderer.GetColor().a <= 0.01f)
                 {
                     continue;
                 }
@@ -770,7 +751,7 @@ internal static class UserInterfacePatches
         private static bool _allowOriginal;
 
         private static PlayerLineController? _controller;
-        private static Il2CppSystem.Action<int>? _selection;
+        private static System.Action<int>? _selection;
 
         private static bool Prefix(PlayerLineController __instance)
         {
@@ -781,12 +762,12 @@ internal static class UserInterfacePatches
 
             _controller = __instance;
             _selection ??= (System.Action<int>)OnSelected;
-            var options = new Il2CppSystem.Collections.Generic.List<string>();
+            var options = new System.Collections.Generic.List<string>();
             options.Add(ModLocalization.T("menu.preferred_music"));
             options.Add(ModLocalization.T("menu.local_music"));
             PlayerLineOptionsCompat.TryShow(
                 __instance,
-                options.Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<string>>(),
+                options,
                 _selection);
             return false;
         }

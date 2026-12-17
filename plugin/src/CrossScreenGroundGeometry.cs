@@ -30,7 +30,7 @@ internal readonly record struct DesktopMonitorArea(
         get
         {
             int candidate = WorkArea.Height > 0 ? WorkArea.Bottom : Bounds.Bottom;
-            return Math.Clamp(candidate, Bounds.Top, Bounds.Bottom);
+            return Math.Max(Bounds.Top, Math.Min(Bounds.Bottom, candidate));
         }
     }
 }

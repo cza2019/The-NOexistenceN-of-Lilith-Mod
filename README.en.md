@@ -8,7 +8,7 @@
 
 This Mod adds generative-AI conversation, long-term player memory, local lore retrieval, relevant PC context, and external-music synchronisation to the Steam desktop pet *The NOexistenceN of Lilith*. Players only need to configure their own model provider, or may use the music features without AI.
 
-> Current version: 0.3.4 · Windows 10/11 x64
+> Current version: 0.3.5 · Windows 10/11 x64
 
 ## Highlights
 
@@ -23,13 +23,15 @@ This Mod adds generative-AI conversation, long-term player memory, local lore re
 
 ## Install
 
-1. Download `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip` from GitHub Releases.
+> **v0.3.5 requires the Mono build.** Check for `Lilith_Data/Managed/Assembly-CSharp.dll`. When upgrading from v0.3.4 or earlier, quit the game and move the old `BepInEx`, bundled `dotnet`, `winhttp.dll`, `doorstop_config.ini` and `.doorstop_version` outside the game folder as a backup before extracting the full ZIP. Restore only Mono-compatible plugins. Keep `%APPDATA%\LilithAI` and game saves.
+
+1. Download `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip` from GitHub Releases.
 2. Fully quit *The NOexistenceN of Lilith*.
 3. Extract every file into the game root so that `winhttp.dll` is beside `Lilith.exe`.
 4. Start the game from Steam. The first BepInEx launch may take longer.
 5. Right-click Lilith or the tray icon, open **Mod Settings**, choose a language, and enter your own model API details.
 
-The package includes BepInEx 6 IL2CPP, verified Unity base libraries, Node.js 24 LTS, and a self-contained media bridge. Players do not install them separately. See [Install, update, and uninstall](docs/installation.en.md).
+The package includes BepInEx 5 Mono, Windows Mono libraries, Node.js 24 LTS, and a self-contained media bridge. Players do not install them separately. See [Install, update, and uninstall](docs/installation.en.md).
 
 ## Gemini and Google Search
 

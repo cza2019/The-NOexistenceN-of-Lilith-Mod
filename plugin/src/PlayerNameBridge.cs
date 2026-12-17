@@ -2,8 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 using UI.TraySetting;
 using UnityEngine;
 
@@ -16,12 +15,6 @@ namespace LilithMod;
 /// </summary>
 internal sealed class PlayerNameBridge : IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true
-    };
-
     private readonly string _statePath;
     private readonly string _requestPath;
     private readonly string _resultPath;
@@ -96,9 +89,8 @@ internal sealed class PlayerNameBridge : IDisposable
         PlayerNameRequest? request = null;
         try
         {
-            request = JsonSerializer.Deserialize<PlayerNameRequest>(
-                File.ReadAllText(_requestPath),
-                JsonOptions);
+            request = JsonConvert.DeserializeObject<PlayerNameRequest>(
+                File.ReadAllText(_requestPath));
             if (request is null || string.IsNullOrWhiteSpace(request.RequestId))
             {
                 throw new InvalidDataException(ModLocalization.T("bridge.invalid_request"));
@@ -302,8 +294,9 @@ internal sealed class PlayerNameBridge : IDisposable
         string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(tempPath, JsonSerializer.Serialize(value, JsonOptions));
-            File.Move(tempPath, path, overwrite: true);
+            File.WriteAllText(tempPath, JsonConvert.SerializeObject(value, Formatting.Indented));
+            if (File.Exists(path)) File.Replace(tempPath, path, null);
+            else File.Move(tempPath, path);
         }
         finally
         {
@@ -328,79 +321,79 @@ internal sealed class PlayerNameBridge : IDisposable
 
     private sealed class PlayerNameGameState
     {
-        [JsonPropertyName("schema_version")]
+        [JsonProperty("schema_version")]
         public int SchemaVersion { get; set; }
 
-        [JsonPropertyName("session_id")]
+        [JsonProperty("session_id")]
         public string SessionId { get; set; } = "";
 
-        [JsonPropertyName("process_id")]
+        [JsonProperty("process_id")]
         public int ProcessId { get; set; }
 
-        [JsonPropertyName("running")]
+        [JsonProperty("running")]
         public bool Running { get; set; }
 
-        [JsonPropertyName("player_name")]
+        [JsonProperty("player_name")]
         public string PlayerName { get; set; } = "";
 
-        [JsonPropertyName("game_language")]
+        [JsonProperty("game_language")]
         public string GameLanguage { get; set; } = ModLocalization.DefaultLocale;
 
-        [JsonPropertyName("updated_at")]
+        [JsonProperty("updated_at")]
         public string UpdatedAt { get; set; } = "";
     }
 
     private sealed class PlayerNameRequest
     {
-        [JsonPropertyName("schema_version")]
+        [JsonProperty("schema_version")]
         public int SchemaVersion { get; set; }
 
-        [JsonPropertyName("request_id")]
+        [JsonProperty("request_id")]
         public string RequestId { get; set; } = "";
 
-        [JsonPropertyName("session_id")]
+        [JsonProperty("session_id")]
         public string SessionId { get; set; } = "";
 
-        [JsonPropertyName("operation")]
+        [JsonProperty("operation")]
         public string Operation { get; set; } = "";
 
-        [JsonPropertyName("expected_name")]
+        [JsonProperty("expected_name")]
         public string ExpectedName { get; set; } = "";
 
-        [JsonPropertyName("requested_name")]
+        [JsonProperty("requested_name")]
         public string RequestedName { get; set; } = "";
 
-        [JsonPropertyName("created_at")]
+        [JsonProperty("created_at")]
         public string CreatedAt { get; set; } = "";
     }
 
     private sealed class PlayerNameResult
     {
-        [JsonPropertyName("schema_version")]
+        [JsonProperty("schema_version")]
         public int SchemaVersion { get; set; } = 1;
 
-        [JsonPropertyName("request_id")]
+        [JsonProperty("request_id")]
         public string RequestId { get; set; } = "";
 
-        [JsonPropertyName("session_id")]
+        [JsonProperty("session_id")]
         public string SessionId { get; set; } = "";
 
-        [JsonPropertyName("success")]
+        [JsonProperty("success")]
         public bool IsSuccess { get; set; }
 
-        [JsonPropertyName("changed")]
+        [JsonProperty("changed")]
         public bool Changed { get; set; }
 
-        [JsonPropertyName("old_name")]
+        [JsonProperty("old_name")]
         public string OldName { get; set; } = "";
 
-        [JsonPropertyName("applied_name")]
+        [JsonProperty("applied_name")]
         public string AppliedName { get; set; } = "";
 
-        [JsonPropertyName("error")]
+        [JsonProperty("error")]
         public string Error { get; set; } = "";
 
-        [JsonPropertyName("completed_at")]
+        [JsonProperty("completed_at")]
         public string CompletedAt { get; set; } = "";
 
         public static PlayerNameResult Success(

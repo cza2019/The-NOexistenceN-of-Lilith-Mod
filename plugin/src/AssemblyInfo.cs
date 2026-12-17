@@ -1,3 +1,4 @@
-using System.Runtime.Versioning;
+// Compiler marker for records targeting the Unity Mono runtime.
+namespace System.Runtime.CompilerServices;
 
-[assembly: SupportedOSPlatform("windows")]
+internal static class IsExternalInit { }

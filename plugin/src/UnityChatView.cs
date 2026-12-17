@@ -2,10 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json;
 using BepInEx;
-using Il2CppInterop.Runtime;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -124,6 +122,7 @@ internal sealed class UnityChatView : IChatView
         {
             return;
         }
+        LilithWindow.RequestFullMonitor(this, 1f);
         _root.SetActive(true);
         SetExpanded(reason == ChatOpenReason.LilithBubble);
         ApplyOpenPosition();
@@ -141,6 +140,7 @@ internal sealed class UnityChatView : IChatView
 
     public void Hide()
     {
+        LilithWindow.ReleaseFullMonitor(this);
         _focusController.Release();
         _memoryMenu?.SetActive(false);
         _forgetArmed = false;
@@ -192,6 +192,8 @@ internal sealed class UnityChatView : IChatView
             return;
         }
 
+        // Keep the layered game window large enough to draw and hit-test the chat canvas.
+        LilithWindow.RequestFullMonitor(this, 1f);
         bool pointerOverPanel = PointerOverPanel;
         if (pointerOverPanel)
         {
@@ -262,6 +264,7 @@ internal sealed class UnityChatView : IChatView
             return;
         }
         _disposed = true;
+        LilithWindow.ReleaseFullMonitor(this);
         _focusController.Dispose();
         if (_root is not null)
         {
@@ -664,7 +667,7 @@ internal sealed class UnityChatView : IChatView
             body.text = message.Text;
             body.enableWordWrapping = true;
             body.alignment = TextAlignmentOptions.TopLeft;
-            Vector2 preferred = body.GetPreferredValues(message.Text, bodyWidth, Mathf.Infinity);
+            Vector2 preferred = body.GetPreferredValues(message.Text, bodyWidth, float.PositiveInfinity);
             int citationCount = Math.Min(5, message.Citations?.Count ?? 0);
             bool hasCitations = citationCount > 0;
             body.rectTransform.offsetMin = new Vector2(54f, hasCitations ? 38f : 8f);
@@ -898,7 +901,7 @@ internal sealed class UnityChatView : IChatView
             TMP_FontAsset[] fonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
             return fonts.FirstOrDefault(item => item.HasCharacter(required, true, false))
                 ?? gameFont
-                ?? fonts.FirstOrDefault(item => item.name.Contains("UIFont", StringComparison.OrdinalIgnoreCase))
+                ?? fonts.FirstOrDefault(item => item.name.IndexOf("UIFont", StringComparison.OrdinalIgnoreCase) >= 0)
                 ?? fonts.FirstOrDefault();
         }
         catch
@@ -998,7 +1001,7 @@ internal sealed class UnityChatView : IChatView
             {
                 return;
             }
-            ChatUiPreferences preferences = JsonSerializer.Deserialize<ChatUiPreferences>(File.ReadAllText(_preferencesPath))
+            ChatUiPreferences preferences = JsonConvert.DeserializeObject<ChatUiPreferences>(File.ReadAllText(_preferencesPath))
                 ?? new ChatUiPreferences();
             _preferencesWriteTimeUtc = File.GetLastWriteTimeUtc(_preferencesPath);
             _userScale = ChatUiScale.ClampUserScale(preferences.Scale);
@@ -1242,9 +1245,7 @@ internal sealed class UnityChatView : IChatView
 
     private static GameObject CreateObject(string name, Transform? parent)
     {
-        var components = new Il2CppReferenceArray<Il2CppSystem.Type>(1);
-        components[0] = Il2CppType.Of<RectTransform>();
-        var result = new GameObject(name, components);
+        var result = new GameObject(name, typeof(RectTransform));
         if (parent is not null)
         {
             result.transform.SetParent(parent, false);
@@ -1309,7 +1310,7 @@ internal sealed class UnityChatView : IChatView
         colors.disabledColor = new Color(0.08f, 0.08f, 0.08f, 0.6f);
         colors.colorMultiplier = 1f;
         button.colors = colors;
-        button.onClick.AddListener((UnityAction)callback);
+        button.onClick.AddListener(callback.Invoke);
         AddHardBorder(gameObject.transform, 1f, new Color(0.7f, 0.7f, 0.68f, 1f));
 
         TextMeshProUGUI text = AddText("Label", gameObject.transform, label, 16f, White);

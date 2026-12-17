@@ -8,7 +8,7 @@
 
 `The NOexistenceN of Lilith Mod` 為 Steam 桌寵遊戲《不存在的莉莉絲》加入生成式 AI 對話、玩家長期記憶、原作劇情檢索、本機狀態感知與外部音樂同步。一般玩家只需設定自己的模型服務，或只使用音樂同步功能。
 
-> 目前版本：0.3.4 · Windows 10/11 x64
+> 目前版本：0.3.5 · Windows 10/11 x64
 
 ## 主要功能
 
@@ -23,13 +23,15 @@
 
 ## 安裝
 
-1. 從 GitHub Releases 下載 `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip`。
+> **v0.3.5 僅適用於 Mono 版遊戲。** 先確認有 `Lilith_Data/Managed/Assembly-CSharp.dll`。從 v0.3.4 或更早版本升級時，請結束遊戲，將舊版 `BepInEx`、舊包附帶的 `dotnet`、`winhttp.dll`、`doorstop_config.ini` 和 `.doorstop_version` 移到遊戲目錄外備份，再解壓完整新包。其他外掛請確認相容 Mono 後再還原。保留 `%APPDATA%\LilithAI` 及遊戲存檔。
+
+1. 從 GitHub Releases 下載 `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip`。
 2. 完全結束《不存在的莉莉絲》。
 3. 將 ZIP 內所有內容解壓到遊戲根目錄，讓 `winhttp.dll` 與 `Lilith.exe` 位於同一層。
 4. 從 Steam 啟動遊戲；首次載入 BepInEx 可能較慢。
 5. 右鍵莉莉絲或系統匣開啟「Mod 設定」，選擇語言並填入自己的模型 API。
 
-安裝包已包含 BepInEx 6 IL2CPP、Unity 基礎類庫、Node.js 24 LTS 與自包含媒體橋接；玩家不必另外安裝。詳細步驟見 [安裝、升級與解除安裝](docs/installation.zh-TW.md)。
+安裝包已包含 BepInEx 5 Mono、Windows Mono 類庫、Node.js 24 LTS 與自包含媒體橋接；玩家不必另外安裝。詳細步驟見 [安裝、升級與解除安裝](docs/installation.zh-TW.md)。
 
 ## Gemini 與 Google Search
 

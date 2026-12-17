@@ -10,7 +10,7 @@
 生成式 AI 聊天、角色长期记忆、原作剧情检索、本机状态感知和外部音乐联动。
 普通玩家只需配置自己的服务模型，或仅使用音乐同步功能。
 
-> 当前版本：0.3.4 · Windows 10/11 x64
+> 当前版本：0.3.5 · Windows 10/11 x64
 
 ## 主要功能
 
@@ -28,13 +28,15 @@
 
 ## 普通玩家安装
 
-1. 在 GitHub Releases 下载 `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip`。
+> **v0.3.5 仅适用于 Mono 版游戏。** 先检查游戏目录中有 `Lilith_Data/Managed/Assembly-CSharp.dll`。从 v0.3.4 或更早版本升级时，退出游戏，将旧版 `BepInEx`、随旧包安装的 `dotnet`、`winhttp.dll`、`doorstop_config.ini` 和 `.doorstop_version` 移到游戏目录外备份，再解压完整新包。其他插件需确认兼容 Mono 后再恢复。保留 `%APPDATA%\LilithAI` 和游戏存档。
+
+1. 在 GitHub Releases 下载 `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip`。
 2. 完全退出《不存在的莉莉丝》。
 3. 将 ZIP 内全部内容解压到游戏根目录，使 `winhttp.dll` 与 `Lilith.exe` 同级。
 4. 从 Steam正常启动游戏。首次加载 BepInEx可能比平时慢。
 5. 右键莉莉丝或托盘打开“Mod设置”，填写自己的模型 API 信息。
 
-发布包已经包含 BepInEx 6 IL2CPP、Unity 2021.3.45基础库、Node.js 24 LTS和自包含媒体桥接，首次生成 IL2CPP缓存不需要外部下载。玩家不需要
+发布包已经包含 BepInEx 5 Mono、Windows Mono 类库、Node.js 24 LTS和自包含媒体桥接。玩家不需要
 安装或固定 Node、BepInEx、.NET或 PowerShell 7；设置窗口使用 Windows 10/11
 系统自带的 Windows PowerShell 5.1。
 
@@ -68,7 +70,7 @@ Google 服务不可直连的网络可填写无认证的 `http://` 或 `https://`
 ## 开发与构建
 
 源码不包含游戏程序集、BepInEx发行二进制或 Node运行时。插件开发构建需要已安装
-游戏生成的 BepInEx IL2CPP interop程序集；发布包由维护者在授权的本地环境生成。
+游戏的 Mono 程序集。依赖版本及构建步骤见 [插件开发说明](plugin/README.md)。
 
 ```powershell
 npm test --prefix companion
@@ -85,4 +87,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1
 - BepInEx、Unity基础类库、Node.js、.NET等组件使用各自条款，详见 [第三方组件声明](THIRD-PARTY-NOTICES.md)。
 - 本项目不包含游戏本体，使用者必须通过 Steam合法安装《不存在的莉莉丝》。
 
-macOS适配、设置窗口脱离 PowerShell和自动覆盖更新不属于 0.3.4 范围。
+macOS适配、设置窗口脱离 PowerShell和自动覆盖更新不属于 0.3.5 范围。

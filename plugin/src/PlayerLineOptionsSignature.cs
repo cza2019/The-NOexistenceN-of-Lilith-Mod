@@ -19,8 +19,9 @@ internal static class PlayerLineOptionsSignature
                 {
                     return false;
                 }
-                return parameters[0].ParameterType.Name.Contains("IReadOnlyList", StringComparison.Ordinal)
-                    && parameters[1].ParameterType.Name.Contains("Action", StringComparison.Ordinal);
+                return parameters[0].ParameterType == typeof(IReadOnlyList<string>)
+                    && parameters[1].ParameterType == typeof(Action<int>)
+                    && (parameters.Length == 2 || parameters[2].ParameterType == typeof(Func<bool>));
             })
             .OrderByDescending(method => method.GetParameters().Length)
             .FirstOrDefault();

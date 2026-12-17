@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Runtime.Versioning;
 
 namespace LilithMod;
 
@@ -15,7 +14,7 @@ internal static class SettingsLauncher
 {
     public static ISettingsLauncher Create()
     {
-        return OperatingSystem.IsWindows()
+        return Environment.OSVersion.Platform == PlatformID.Win32NT
             ? new WindowsSettingsLauncher()
             : new UnsupportedSettingsLauncher();
     }
@@ -30,7 +29,6 @@ internal static class SettingsLauncher
     }
 }
 
-[SupportedOSPlatform("windows")]
 internal sealed class WindowsSettingsLauncher : ISettingsLauncher
 {
     public bool Open(out string error)
@@ -51,17 +49,7 @@ internal sealed class WindowsSettingsLauncher : ISettingsLauncher
                 WorkingDirectory = Path.GetDirectoryName(script) ?? pluginRoot,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                ArgumentList =
-                {
-                    "-NoProfile",
-                    "-STA",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    script
-                }
+                Arguments = $"-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{script}\""
             });
             error = string.Empty;
             return true;

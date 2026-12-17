@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using LilithMod;
 
 var model = new ChatViewModel();
 
-using (JsonDocument citationDocument = JsonDocument.Parse("""
+{
+    var citationDocument = JObject.Parse("""
 {
   "citations": [
     { "title": "One", "url": "https://example.test/one" },
@@ -14,9 +15,8 @@ using (JsonDocument citationDocument = JsonDocument.Parse("""
     { "title": "Two", "url": "http://example.test/two" }
   ]
 }
-"""))
-{
-    IReadOnlyList<ChatCitation> citations = CompanionCitationParser.Parse(citationDocument.RootElement);
+""");
+    IReadOnlyList<ChatCitation> citations = CompanionCitationParser.Parse(citationDocument);
     if (citations.Count != 2
         || citations[0].Title != "One"
         || citations[1].Url != "http://example.test/two")

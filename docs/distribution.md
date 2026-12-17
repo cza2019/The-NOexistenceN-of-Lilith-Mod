@@ -3,8 +3,8 @@
 ## 发布边界
 
 - Release只发布 Mod补丁，不包含游戏本体、游戏程序集、存档或完整原作文案。
-- `vendor`、游戏生成的 `BepInEx/interop`、开发工具和本机配置不进入 Git仓库。
-- Windows ZIP捆绑干净的 BepInEx 6 IL2CPP、经过校验的 Unity 2021.3.45基础类库、Node.js 24 LTS和自包含媒体桥接。
+- `vendor`、游戏的 `Lilith_Data/Managed`、开发工具和本机配置不进入 Git仓库。
+- Windows ZIP捆绑干净的 BepInEx 5 Mono、经过校验的 Windows Mono 类库、Json.NET、Node.js 24 LTS和自包含媒体桥接。
 - 玩家不需要安装Node、BepInEx、.NET、AstrBot或PowerShell 7。
 - 公开前确认头像素材授权，并保留 `ASSET-NOTICE.md`。
 
@@ -17,6 +17,8 @@
 4. 首版更新检查只读取最新正式Release，因此不要把唯一可用版本标记为Prerelease。
 
 ## 构建
+
+按照[插件构建说明](../plugin/README.md)准备 BepInEx、Unity Windows Mono 类库和许可证。构建时会逐个检查 `packaging/mono-win32.sha256` 中的文件。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1 `
@@ -36,11 +38,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1 `
 ## 验收
 
 - 在干净的 Steam游戏目录安装 ZIP，不预装BepInEx或Node。
-- 从Steam直接启动，确认首次缓存生成完成且不弹常驻控制台；断开外网后重复一次全新目录验收，确认不会尝试下载 Unity基础类库。
+- 从 Steam 启动并等待首个场景加载。确认 `BepInEx/LogOutput.log` 出现 `Game hooks registered`、`Unity chat view initialized`、`Chat history loaded` 和托盘注册记录。另查 Unity 的 `Player.log`，排除启动异常或逐帧重复报错。
 - 验证聊天、历史、气泡点击、长期记忆、玩家改名、API设置和检查更新。
 - 验证QQ音乐/网易云音乐启动、播放、暂停、切歌及浏览器排除。
 - 退出后确认游戏、Node和媒体桥接进程全部结束，玩家音乐软件不被关闭。
-- 覆盖升级后 `%APPDATA%\LilithAI` 中的配置、历史和记忆保持不变。
+- 运行 `tests/bundle-smoke.ps1` 和 `tests/local-update.ps1`，确认旧加载器隔离、失败回滚及其他插件保留。升级后 `%APPDATA%\LilithAI` 中的配置、历史和记忆保持不变。
 
 ## GitHub发布
 

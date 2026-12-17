@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,7 +11,7 @@ internal static class CompanionTasks
         CompanionClient client,
         string sessionId,
         CancellationToken cancellationToken,
-        Action<string> onSuccess,
+        Action<IReadOnlyList<CompanionHistoryMessage>> onSuccess,
         Action<string> onError)
     {
         try
@@ -20,7 +19,7 @@ internal static class CompanionTasks
             IReadOnlyList<CompanionHistoryMessage> history = await client
                 .GetHistoryAsync(sessionId, cancellationToken)
                 .ConfigureAwait(false);
-            onSuccess(JsonSerializer.Serialize(history));
+            onSuccess(history);
         }
         catch (OperationCanceledException)
         {

@@ -2,10 +2,12 @@
 
 ## インストール
 
-1. Releasesから `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip` をダウンロードし、公開されたSHA-256と照合します。
+> **v0.3.5 は Mono 版専用です。** `Lilith_Data/Managed/Assembly-CSharp.dll` があることを確認してください。v0.3.4 以前からの更新時はゲームを終了し、旧版の `BepInEx`、同梱の `dotnet`、`winhttp.dll`、`doorstop_config.ini`、`.doorstop_version` をゲームフォルダーの外に退避してから、新しい ZIP をすべて展開します。他のプラグインは Mono 対応版だけを戻してください。`%APPDATA%\LilithAI` とセーブデータは残してください。
+
+1. Releasesから `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip` をダウンロードし、公開されたSHA-256と照合します。
 2. トレイから『The NOexistenceN of Lilith』を終了し、Steamの表示が「停止」でなくなるまで待ちます。
-3. ZIPの全内容をゲームのルートへ展開します。`winhttp.dll`、`Lilith.exe`、`BepInEx`、`dotnet` がゲームディレクトリにある状態が正しい配置です。
-4. Steamから起動します。初回のIL2CPPキャッシュ生成は時間がかかる場合があります。読み込み中に強制終了しないでください。
+3. ZIPの全内容をゲームのルートへ展開します。`winhttp.dll`、`Lilith.exe`、`BepInEx`、`doorstop_config.ini` がゲームディレクトリにある状態が正しい配置です。
+4. Steamから起動します。
 5. リリスまたはトレイアイコンを右クリックして「Mod設定」を開きます。「その他」でゲーム言語に従うか固定言語を選び、AI会話を使う場合は自分のモデルサービスのAPIを設定します。
 
 BepInEx、Node.js、メディアブリッジは同梱済みで、グローバルなインストールやNodeの固定作業は不要です。Mod設定にはWindows 10/11標準のWindows PowerShell 5.1を使います。
@@ -23,7 +25,7 @@ BepInEx、Node.js、メディアブリッジは同梱済みで、グローバル
 
 ## 更新
 
-ゲームを完全に終了してから、新しいZIPで既存ファイルを上書きします。`%APPDATA%\LilithAI` にあるAPI設定、セッション、プレイヤー記憶は上書きされません。Mod言語を切り替えても履歴や長期記憶は翻訳されません。
+冒頭の移行手順に従ってください。`%APPDATA%\LilithAI` にあるAPI設定、セッション、プレイヤー記憶は上書きされません。Mod言語を切り替えても履歴や長期記憶は翻訳されません。
 
 ## 削除
 

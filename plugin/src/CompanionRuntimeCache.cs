@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LilithMod;
 
@@ -39,15 +39,10 @@ internal sealed class CompanionRuntimeCache
                 return _cached;
             }
 
-            using JsonDocument document = JsonDocument.Parse(
-                File.ReadAllText(_runtimePath, Encoding.UTF8));
-            JsonElement root = document.RootElement;
-            string host = ReadString(root, "host", "127.0.0.1");
-            int port = root.TryGetProperty("port", out JsonElement portValue)
-                && portValue.TryGetInt32(out int parsedPort)
-                    ? parsedPort
-                    : 6186;
-            string token = ReadString(root, "token");
+            var root = JObject.Parse(File.ReadAllText(_runtimePath, Encoding.UTF8));
+            string host = root.Value<string>("host") ?? "127.0.0.1";
+            int port = root.Value<int?>("port") ?? 6186;
+            string token = root.Value<string>("token") ?? "";
             if (host != "127.0.0.1" && host != "::1" && host != "localhost")
             {
                 throw new InvalidOperationException("Companion runtime is not loopback-only");
@@ -73,13 +68,5 @@ internal sealed class CompanionRuntimeCache
             _cachedWriteTimeUtc = default;
             _cachedLength = -1;
         }
-    }
-
-    private static string ReadString(JsonElement element, string property, string fallback = "")
-    {
-        return element.TryGetProperty(property, out JsonElement value)
-            && value.ValueKind == JsonValueKind.String
-                ? value.GetString() ?? fallback
-                : fallback;
     }
 }

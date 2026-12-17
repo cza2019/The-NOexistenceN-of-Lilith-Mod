@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using BepInEx;
 
 namespace LilithMod;
@@ -73,12 +73,12 @@ internal static class ModLocalization
         }
         string lower = raw.ToLowerInvariant();
         if (lower is "zh-tw" or "zh-hant" or "zh-hk" or "zh-mo" or "tw" or "tc"
-            || lower.Contains("traditional", StringComparison.Ordinal))
+            || lower.IndexOf("traditional", StringComparison.Ordinal) >= 0)
         {
             return "zh-TW";
         }
         if (lower is "zh-cn" or "zh-hans" or "zh-sg" or "cn" or "sc"
-            || lower.Contains("simplified", StringComparison.Ordinal))
+            || lower.IndexOf("simplified", StringComparison.Ordinal) >= 0)
         {
             return "zh-CN";
         }
@@ -130,12 +130,9 @@ internal static class ModLocalization
                 _languageMode = "follow_game";
                 return;
             }
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(ConfigPath));
-            if (document.RootElement.TryGetProperty("ui", out JsonElement ui)
-                && ui.TryGetProperty("language_mode", out JsonElement mode)
-                && mode.ValueKind == JsonValueKind.String)
+            var root = JObject.Parse(File.ReadAllText(ConfigPath));
+            if (root["ui"]?["language_mode"] is JValue { Value: string configured })
             {
-                string configured = mode.GetString() ?? "follow_game";
                 _languageMode = configured.Equals("follow_game", StringComparison.OrdinalIgnoreCase)
                     ? "follow_game"
                     : NormalizeLocale(configured, "follow_game");
@@ -168,14 +165,14 @@ internal static class ModLocalization
         try
         {
             string path = Path.Combine(Paths.PluginPath, "locales", locale + ".json");
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-            if (document.RootElement.TryGetProperty("strings", out JsonElement strings))
+            var document = JObject.Parse(File.ReadAllText(path));
+            if (document["strings"] is JObject strings)
             {
-                foreach (JsonProperty property in strings.EnumerateObject())
+                foreach (JProperty property in strings.Properties())
                 {
-                    if (property.Value.ValueKind == JsonValueKind.String)
+                    if (property.Value.Type == JTokenType.String)
                     {
-                        result[property.Name] = property.Value.GetString() ?? "";
+                        result[property.Name] = property.Value.ToString();
                     }
                 }
             }

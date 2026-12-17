@@ -58,13 +58,22 @@ $releaseManifest = Get-Content -LiteralPath (Join-Path $bundle 'RELEASE-MANIFEST
 if ([string]$releaseManifest.webview2 -notmatch '1\.0\.4078\.44') {
     throw 'Release manifest does not record the expected WebView2 SDK version.'
 }
-$unityLibraries = Join-Path $bundle 'BepInEx\unity-libs\2021.3.45.zip'
-if (-not (Test-Path -LiteralPath $unityLibraries)) {
-    throw 'Bundled Unity 2021.3.45 base libraries are missing.'
+if ($releaseManifest.bep_in_ex -ne '5.4.23.6 Mono') { throw 'Incorrect loader.' }
+foreach ($entry in @('BepInEx\core\BepInEx.Preloader.dll', 'BepInEx\plugins\LilithMod.dll', 'BepInEx\mono\Newtonsoft.Json.dll')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $bundle $entry))) { throw "Missing $entry" }
 }
-$unityLibrariesHash = (Get-FileHash -LiteralPath $unityLibraries -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($unityLibrariesHash -ne '3cfde1613715c966cb8084087c37081ed5896871b39194d45a907a69dd7da9e5') {
-    throw "Bundled Unity base-libraries hash mismatch: $unityLibrariesHash"
+foreach ($entry in @('dotnet', 'BepInEx\interop', 'BepInEx\unity-libs', 'BepInEx\core\BepInEx.Unity.IL2CPP.dll', 'Lilith_Data')) {
+    if (Test-Path -LiteralPath (Join-Path $bundle $entry)) { throw "Unexpected $entry" }
+}
+foreach ($line in Get-Content (Join-Path $PSScriptRoot '..\packaging\mono-win32.sha256')) {
+    $hash, $file = $line -split ' \*'
+    if ((Get-FileHash -LiteralPath (Join-Path $bundle "BepInEx\mono\$file")).Hash -ne $hash) { throw "Invalid $file" }
+}
+$ini = Get-Content (Join-Path $bundle 'doorstop_config.ini') -Raw
+if ($ini -notmatch '(?m)^target_assembly *= *BepInEx\\core\\BepInEx\.Preloader\.dll\s*$' -or
+    $ini -notmatch '(?m)^dll_search_path_override *= *BepInEx\\mono\s*$') { throw 'Wrong Mono search path or entry point.' }
+if ((Get-Content (Join-Path $bundle 'BepInEx\config\BepInEx.cfg') -Raw) -notmatch '(?m)^HideManagerGameObject *= *true\s*$') {
+    throw 'The game will destroy the BepInEx manager on scene load.'
 }
 $temp = Join-Path $env:TEMP ('lilith-bundle-smoke-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp -Force | Out-Null
@@ -161,7 +170,7 @@ try {
         MockMode = [bool]$health.mock_mode
         MediaAvailable = [bool]$media.available
         NodeVersion = (& (Join-Path $bundle 'BepInEx\plugins\companion\node.exe') --version)
-        UnityBaseLibraries = '2021.3.45'
+        MonoLibraries = $releaseManifest.mono_libraries
     } | Format-List
 } finally {
     if ($null -ne $process -and -not $process.HasExited) {

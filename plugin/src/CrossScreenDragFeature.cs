@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Reflection;
-using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -37,9 +35,6 @@ internal static class CrossScreenDragFeature
     private static int _lastDragMonitorIndex = -1;
     private static float _groundTopWorldY;
     private static string _monitorSignature = string.Empty;
-    private static BoxCollider2D? _bottomCollider;
-    private static IntPtr _unityWindow;
-    private static bool _bottomColliderLogged;
     private static bool _segmentedGroundLogged;
     private static bool _invalidGroundLayoutLogged;
     private static float _releaseLockUntil;
@@ -48,17 +43,7 @@ internal static class CrossScreenDragFeature
     private static int _lastCursorY;
     private static bool _hasLastCursorPoint;
     private static BoxCollider2D? _leasedGroundCollider;
-    private static PropertyInfo? _groundColliderCountProperty;
-    private static bool _groundColliderCountPropertyResolved;
-
-    private enum GroundMode
-    {
-        Legacy,
-        Segmented,
-        Invalid
-    }
-
-    private static GroundMode _groundMode = GroundMode.Legacy;
+    private static bool _faulted;
 
     internal static bool DesiredEnabled => _desiredEnabled;
 
@@ -70,11 +55,22 @@ internal static class CrossScreenDragFeature
 
     internal static void Tick()
     {
-        if (!OperatingSystem.IsWindows())
+        if (_faulted || Environment.OSVersion.Platform != PlatformID.Win32NT) return;
+        try
         {
-            return;
+            TickCore();
         }
+        catch (Exception error)
+        {
+            // Keep the guard outside the JIT boundary of game-specific calls.
+            _faulted = true;
+            Shutdown();
+            LilithModPlugin.PluginLog.LogWarning($"Cross-screen enhancement disabled for this run: {error}");
+        }
+    }
 
+    private static void TickCore()
+    {
         float now = Time.unscaledTime;
         RefreshPreference(now);
         if (!_desiredEnabled)
@@ -89,16 +85,7 @@ internal static class CrossScreenDragFeature
             RefreshMonitors();
         }
 
-        bool originalCrossScreenEnabled;
-        try
-        {
-            originalCrossScreenEnabled = WindowsPlatformService.IsCrossScreenDragEnabled();
-        }
-        catch
-        {
-            originalCrossScreenEnabled = false;
-        }
-
+        bool originalCrossScreenEnabled = LilithWindow.CrossScreenEnabled;
         if (!originalCrossScreenEnabled || Monitors.Count < 2)
         {
             Deactivate();
@@ -120,8 +107,7 @@ internal static class CrossScreenDragFeature
             return;
         }
 
-        _groundMode = DetectGroundMode(active);
-        if (_groundMode == GroundMode.Invalid)
+        if (!TryGetSegmentedGroundColliders(active, out _, out _))
         {
             Deactivate();
             if (!_invalidGroundLayoutLogged)
@@ -134,10 +120,10 @@ internal static class CrossScreenDragFeature
         }
         _invalidGroundLayoutLogged = false;
         _effective = true;
-        if (_groundMode == GroundMode.Segmented && !_segmentedGroundLogged)
+        if (!_segmentedGroundLogged)
         {
             _segmentedGroundLogged = true;
-            int groundCount = GetGroundColliderCount(active);
+            int groundCount = active._groundColliderCount;
             int totalCount = active._screenEdgeColliders?.Count ?? 0;
             LilithModPlugin.PluginLog.LogInfo(
                 $"Enhanced cross-screen drag using segmented native ground: groundColliders={groundCount}, totalColliders={totalCount}");
@@ -282,12 +268,8 @@ internal static class CrossScreenDragFeature
             bool enabled = false;
             if (writeTime != DateTime.MinValue)
             {
-                using JsonDocument document = JsonDocument.Parse(File.ReadAllText(PreferencesPath));
-                if (document.RootElement.TryGetProperty("EnhancedCrossScreenDrag", out JsonElement value)
-                    && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False))
-                {
-                    enabled = value.GetBoolean();
-                }
+                var document = JObject.Parse(File.ReadAllText(PreferencesPath));
+                enabled = document["EnhancedCrossScreenDrag"] is JValue { Value: true };
             }
 
             if (_desiredEnabled != enabled)
@@ -448,13 +430,7 @@ internal static class CrossScreenDragFeature
 
         try
         {
-            MethodInfo? method = typeof(WindowsPlatformService).GetMethod(
-                "RememberMonitorForDesktopPoint",
-                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-                binder: null,
-                types: new[] { typeof(int), typeof(int) },
-                modifiers: null);
-            method?.Invoke(null, new object[] { _lastCursorX, _lastCursorY });
+            WindowsPlatformService.RememberMonitorForDesktopPoint(_lastCursorX, _lastCursorY);
         }
         catch (Exception error)
         {
@@ -506,83 +482,15 @@ internal static class CrossScreenDragFeature
         }
     }
 
-    private static GroundMode DetectGroundMode(ActiveWindowCollider active)
-    {
-        PropertyInfo? property = ResolveGroundColliderCountProperty();
-        if (property is null)
-        {
-            return GroundMode.Legacy;
-        }
-
-        try
-        {
-            Il2CppSystem.Collections.Generic.List<BoxCollider2D>? colliders = active._screenEdgeColliders;
-            if (colliders is null)
-            {
-                return GroundMode.Invalid;
-            }
-            object? value = property.GetValue(active);
-            if (value is not int groundCount
-                || !CrossScreenGroundGeometry.IsSegmentedGroundLayoutValid(groundCount, colliders.Count))
-            {
-                return GroundMode.Invalid;
-            }
-            return GroundMode.Segmented;
-        }
-        catch
-        {
-            return GroundMode.Invalid;
-        }
-    }
-
-    private static PropertyInfo? ResolveGroundColliderCountProperty()
-    {
-        if (_groundColliderCountPropertyResolved)
-        {
-            return _groundColliderCountProperty;
-        }
-
-        _groundColliderCountProperty = typeof(ActiveWindowCollider).GetProperty(
-            "_groundColliderCount",
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        _groundColliderCountPropertyResolved = true;
-        return _groundColliderCountProperty;
-    }
-
-    private static int GetGroundColliderCount(ActiveWindowCollider active)
-    {
-        try
-        {
-            return ResolveGroundColliderCountProperty()?.GetValue(active) is int count ? count : 0;
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
     private static bool TryGetSegmentedGroundColliders(
         ActiveWindowCollider active,
-        out Il2CppSystem.Collections.Generic.List<BoxCollider2D> colliders,
+        out List<BoxCollider2D> colliders,
         out int groundCount)
     {
-        colliders = null!;
-        groundCount = GetGroundColliderCount(active);
-        try
-        {
-            Il2CppSystem.Collections.Generic.List<BoxCollider2D>? candidates = active._screenEdgeColliders;
-            if (candidates is null
-                || !CrossScreenGroundGeometry.IsSegmentedGroundLayoutValid(groundCount, candidates.Count))
-            {
-                return false;
-            }
-            colliders = candidates;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        colliders = active._screenEdgeColliders;
+        groundCount = active._groundColliderCount;
+        return colliders is not null
+            && CrossScreenGroundGeometry.IsSegmentedGroundLayoutValid(groundCount, colliders.Count);
     }
 
     private static void ApplyGround(ActiveWindowCollider active, int monitorIndex)
@@ -593,9 +501,7 @@ internal static class CrossScreenDragFeature
             return;
         }
 
-        BoxCollider2D? bottom = _groundMode == GroundMode.Segmented
-            ? FindLeasedGroundCollider(active)
-            : FindBottomCollider(active);
+        BoxCollider2D? bottom = FindLeasedGroundCollider(active);
         Camera? camera = active._cam ?? Camera.main;
         if (bottom is null || camera is null)
         {
@@ -655,10 +561,7 @@ internal static class CrossScreenDragFeature
         bottom.transform.position = position;
         Physics2D.SyncTransforms();
 
-        if (_groundMode == GroundMode.Segmented)
-        {
-            DisableOtherSegmentedGrounds(active);
-        }
+        DisableOtherSegmentedGrounds(active);
 
         _activeMonitorIndex = monitorIndex;
         _groundTopWorldY = leftWorld.y;
@@ -667,20 +570,7 @@ internal static class CrossScreenDragFeature
 
     private static void DisableGround(ActiveWindowCollider active)
     {
-        if (_groundMode == GroundMode.Segmented)
-        {
-            DisableAllSegmentedGrounds(active);
-            _groundTopOverrideActive = TrySetGroundTopForMonitor(
-                active,
-                _lastDragMonitorIndex >= 0 ? _lastDragMonitorIndex : _activeMonitorIndex);
-            return;
-        }
-
-        BoxCollider2D? bottom = FindBottomCollider(active);
-        if (bottom is not null)
-        {
-            bottom.enabled = false;
-        }
+        DisableAllSegmentedGrounds(active);
         _groundTopOverrideActive = TrySetGroundTopForMonitor(
             active,
             _lastDragMonitorIndex >= 0 ? _lastDragMonitorIndex : _activeMonitorIndex);
@@ -787,62 +677,6 @@ internal static class CrossScreenDragFeature
         }
     }
 
-    private static BoxCollider2D? FindBottomCollider(ActiveWindowCollider active)
-    {
-        try
-        {
-            Il2CppSystem.Collections.Generic.List<BoxCollider2D>? colliders = active._screenEdgeColliders;
-            if (colliders is null || colliders.Count == 0)
-            {
-                return null;
-            }
-
-            if (_bottomCollider is not null)
-            {
-                for (int index = 0; index < colliders.Count; index++)
-                {
-                    if (colliders[index] == _bottomCollider)
-                    {
-                        return _bottomCollider;
-                    }
-                }
-                _bottomCollider = null;
-                _bottomColliderLogged = false;
-            }
-
-            BoxCollider2D? bottom = null;
-            float bottomCenter = float.PositiveInfinity;
-            for (int index = 0; index < colliders.Count; index++)
-            {
-                BoxCollider2D candidate = colliders[index];
-                if (candidate is null || !candidate.enabled)
-                {
-                    continue;
-                }
-                Bounds bounds = candidate.bounds;
-                if (bounds.size.x <= bounds.size.y || bounds.size.x <= 0.001f || bounds.center.y >= bottomCenter)
-                {
-                    continue;
-                }
-                bottom = candidate;
-                bottomCenter = bounds.center.y;
-            }
-            _bottomCollider = bottom;
-            if (bottom is not null && !_bottomColliderLogged)
-            {
-                _bottomColliderLogged = true;
-                Bounds bounds = bottom.bounds;
-                LilithModPlugin.PluginLog.LogInfo(
-                    $"Enhanced cross-screen drag locked original bottom collider: center=({bounds.center.x:F3},{bounds.center.y:F3}), size=({bounds.size.x:F3},{bounds.size.y:F3})");
-            }
-            return _bottomCollider;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private static void Deactivate()
     {
         if (!_effective)
@@ -859,7 +693,6 @@ internal static class CrossScreenDragFeature
         _releaseMonitorIndex = -1;
         _releaseLockUntil = 0f;
         _hasLastCursorPoint = false;
-        _groundMode = GroundMode.Legacy;
         try
         {
             ActiveWindowCollider? active = ActiveWindowCollider.instance;
@@ -870,86 +703,15 @@ internal static class CrossScreenDragFeature
             LilithModPlugin.PluginLog.LogDebug(
                 $"Original screen ground restore failed: {error.GetType().Name}: {error.Message}");
         }
-        _bottomCollider = null;
         _leasedGroundCollider = null;
-        _bottomColliderLogged = false;
         _segmentedGroundLogged = false;
-        _unityWindow = IntPtr.Zero;
     }
 
     private static bool TryDesktopToUnityScreen(int desktopX, int desktopY, out UnityScreenPoint result)
     {
-        result = default;
-        IntPtr window = GetUnityWindow();
-        if (window == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        var point = new NativePoint { X = desktopX, Y = desktopY };
-        if (!ScreenToClient(window, ref point))
-        {
-            _unityWindow = IntPtr.Zero;
-            return false;
-        }
-
-        if (!GetClientRect(window, out NativeRect clientRect))
-        {
-            _unityWindow = IntPtr.Zero;
-            return false;
-        }
-        result = CrossScreenGroundGeometry.ClientToUnityScreen(
-            point.X,
-            point.Y,
-            clientRect.Right - clientRect.Left,
-            clientRect.Bottom - clientRect.Top,
-            Screen.width,
-            Screen.height);
-        return true;
-    }
-
-    private static IntPtr GetUnityWindow()
-    {
-        if (_unityWindow != IntPtr.Zero && IsWindow(_unityWindow))
-        {
-            return _unityWindow;
-        }
-
-        _unityWindow = IntPtr.Zero;
-        int processId = Process.GetCurrentProcess().Id;
-        long largestArea = -1;
-        bool foundUnityWindow = false;
-        EnumWindows((window, _) =>
-        {
-            GetWindowThreadProcessId(window, out uint ownerProcessId);
-            if (ownerProcessId != (uint)processId || !IsWindowVisible(window))
-            {
-                return true;
-            }
-
-            var className = new StringBuilder(128);
-            GetClassName(window, className, className.Capacity);
-            bool unityClass = className.ToString().IndexOf("UnityWndClass", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!GetClientRect(window, out NativeRect client))
-            {
-                return true;
-            }
-            long area = Math.Max(0, client.Right - client.Left) * (long)Math.Max(0, client.Bottom - client.Top);
-            if (unityClass && area > 0)
-            {
-                _unityWindow = window;
-                largestArea = area;
-                foundUnityWindow = true;
-                return false;
-            }
-            if (!foundUnityWindow && area > largestArea)
-            {
-                _unityWindow = window;
-                largestArea = area;
-            }
-            return true;
-        }, IntPtr.Zero);
-        return _unityWindow;
+        Vector2 point = LilithWindow.DesktopToUnityScreen(desktopX, desktopY);
+        result = new UnityScreenPoint(point.x, point.y);
+        return !float.IsNaN(point.x) && !float.IsNaN(point.y);
     }
 
     private static string Describe(DesktopBounds bounds) =>
@@ -989,7 +751,6 @@ internal static class CrossScreenDragFeature
         ref NativeRect monitorRect,
         IntPtr data);
 
-    private delegate bool WindowEnumProc(IntPtr window, IntPtr data);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -1007,31 +768,6 @@ internal static class CrossScreenDragFeature
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out NativePoint point);
 
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ScreenToClient(IntPtr window, ref NativePoint point);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumWindows(WindowEnumProc callback, IntPtr data);
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindow(IntPtr window);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindowVisible(IntPtr window);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr window, StringBuilder className, int capacity);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetClientRect(IntPtr window, out NativeRect clientRect);
 }
 
 internal static class CrossScreenDragPatches
@@ -1057,7 +793,7 @@ internal static class CrossScreenDragPatches
         MethodInfo? groundTopAtX = AccessTools.Method(
             typeof(ActiveWindowCollider),
             nameof(ActiveWindowCollider.GetGroundTopWorldY),
-            new[] { typeof(float) });
+            new[] { typeof(float), typeof(float) });
 
         if (beginDrag is not null)
         {
@@ -1088,7 +824,7 @@ internal static class CrossScreenDragPatches
         {
             harmony.Patch(
                 groundTopAtX,
-                postfix: new HarmonyMethod(typeof(CrossScreenDragPatches), nameof(GroundTopAtXPostfix)));
+                postfix: new HarmonyMethod(typeof(CrossScreenDragPatches), nameof(GroundTopPostfix)));
         }
     }
 
@@ -1102,14 +838,6 @@ internal static class CrossScreenDragPatches
         CrossScreenDragFeature.ReapplyAfterOriginalGroundUpdate(__instance);
 
     private static void GroundTopPostfix(ref float __result)
-    {
-        if (CrossScreenDragFeature.TryGetGroundTopWorldY(out float groundTop))
-        {
-            __result = groundTop;
-        }
-    }
-
-    private static void GroundTopAtXPostfix(ref float __result)
     {
         if (CrossScreenDragFeature.TryGetGroundTopWorldY(out float groundTop))
         {

@@ -2,10 +2,12 @@
 
 ## 安裝
 
-1. 從 Releases 下載 `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip`，並核對同頁 SHA-256。
+> **v0.3.5 僅適用於 Mono 版遊戲。** 先確認有 `Lilith_Data/Managed/Assembly-CSharp.dll`。從 v0.3.4 或更早版本升級時，請結束遊戲，將舊版 `BepInEx`、舊包附帶的 `dotnet`、`winhttp.dll`、`doorstop_config.ini` 和 `.doorstop_version` 移到遊戲目錄外備份，再解壓完整新包。其他外掛請確認相容 Mono 後再還原。保留 `%APPDATA%\LilithAI` 及遊戲存檔。
+
+1. 從 Releases 下載 `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip`，並核對同頁 SHA-256。
 2. 從系統匣結束《不存在的莉莉絲》，確認 Steam 不再顯示「停止」。
-3. 將 ZIP 內所有內容解壓到遊戲根目錄。正確結構中，`winhttp.dll`、`Lilith.exe`、`BepInEx` 與 `dotnet` 位於遊戲目錄。
-4. 從 Steam 啟動。首次建立 IL2CPP 快取可能較慢，請勿在載入時強制關閉。
+3. 將 ZIP 內所有內容解壓到遊戲根目錄。正確結構中，`winhttp.dll`、`Lilith.exe`、`BepInEx` 與 `doorstop_config.ini` 位於遊戲目錄。
+4. 從 Steam 啟動。
 5. 右鍵莉莉絲或系統匣開啟「Mod 設定」。在「其他」頁選擇跟隨遊戲或指定語言；AI 對話使用玩家自行提供的 API。
 
 安裝包已包含 BepInEx、Node.js 與媒體橋接；不需要全域安裝或固定 Node 版本。Mod 設定使用 Windows 10/11 內建的 Windows PowerShell 5.1。
@@ -23,7 +25,7 @@
 
 ## 升級
 
-完全結束遊戲後，用新 ZIP 覆蓋相同目錄。`%APPDATA%\LilithAI` 中的 API 設定、會話與玩家記憶不會被安裝包覆蓋。切換 Mod 語言不會翻譯歷史或長期記憶。
+請先依照上方的升級說明備份舊版檔案。`%APPDATA%\LilithAI` 中的 API 設定、會話與玩家記憶不會被安裝包覆蓋。切換 Mod 語言不會翻譯歷史或長期記憶。
 
 ## 解除安裝
 

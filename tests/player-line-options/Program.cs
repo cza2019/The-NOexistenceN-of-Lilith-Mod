@@ -38,6 +38,10 @@ internal sealed class OldSignature
 
 internal sealed class IncompatibleSignature
 {
+    public void ShowOptions(IReadOnlyList<string> options, Action<string> selected) { }
+
+    public void ShowOptions(IReadOnlyList<string> options, Action<int> selected, bool validWhile) { }
+
     public void ShowOptions(IReadOnlyList<string> options, string selected)
     {
     }

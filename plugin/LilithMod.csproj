@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -8,95 +8,84 @@
     <AssemblyName>LilithMod</AssemblyName>
     <RootNamespace>LilithMod</RootNamespace>
     <GameDir Condition="'$(GameDir)' == ''">$(LILITH_GAME_DIR)</GameDir>
-    <InteropDir>$(GameDir)\BepInEx\interop</InteropDir>
+    <ManagedDir>$(GameDir)\Lilith_Data\Managed</ManagedDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="BepInEx.Core">
-      <HintPath>..\vendor\bepinex-769\BepInEx\core\BepInEx.Core.dll</HintPath>
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.2" PrivateAssets="all" />
+    <!-- Only the compiler sees the publicized reference. Never rewrite the game's files. -->
+    <Publicize Include="Assembly-CSharp" />
+    <Reference Include="System.Net.Http" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="BepInEx.Unity.IL2CPP">
-      <HintPath>..\vendor\bepinex-769\BepInEx\core\BepInEx.Unity.IL2CPP.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="BepInEx.Unity.Common">
-      <HintPath>..\vendor\bepinex-769\BepInEx\core\BepInEx.Unity.Common.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppInterop.Runtime">
-      <HintPath>..\vendor\bepinex-769\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
+    <Reference Include="BepInEx">
+      <HintPath>..\vendor\bepinex-5.4.23.6\BepInEx\core\BepInEx.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>..\vendor\bepinex-769\BepInEx\core\0Harmony.dll</HintPath>
+      <HintPath>..\vendor\bepinex-5.4.23.6\BepInEx\core\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Assembly-CSharp">
-      <HintPath>$(InteropDir)\Assembly-CSharp.dll</HintPath>
+      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Assembly-CSharp-firstpass">
-      <HintPath>$(InteropDir)\Assembly-CSharp-firstpass.dll</HintPath>
+      <HintPath>$(ManagedDir)\Assembly-CSharp-firstpass.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="BehaviorDesigner.Runtime">
-      <HintPath>$(InteropDir)\BehaviorDesigner.Runtime.dll</HintPath>
+      <HintPath>$(ManagedDir)\BehaviorDesigner.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="spine-csharp">
-      <HintPath>$(InteropDir)\spine-csharp.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2Cppmscorlib">
-      <HintPath>$(InteropDir)\Il2Cppmscorlib.dll</HintPath>
+      <HintPath>$(ManagedDir)\spine-csharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(InteropDir)\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>$(InteropDir)\UnityEngine.IMGUIModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">
-      <HintPath>$(InteropDir)\UnityEngine.UIModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>$(InteropDir)\UnityEngine.UI.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
-      <HintPath>$(InteropDir)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(InteropDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.Physics2DModule">
-      <HintPath>$(InteropDir)\UnityEngine.Physics2DModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.ProfilerModule">
-      <HintPath>$(InteropDir)\UnityEngine.ProfilerModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.Physics2DModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>$(InteropDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">
-      <HintPath>$(InteropDir)\Unity.TextMeshPro.dll</HintPath>
+      <HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
 
-  <Target Name="ValidateGameInterop" BeforeTargets="ResolveReferences">
+  <Target Name="ValidateGameManaged" BeforeTargets="ResolveReferences">
     <Error
-      Condition="!Exists('$(InteropDir)\Assembly-CSharp.dll')"
-      Text="Game IL2CPP interop assemblies were not found. Pass -p:GameDir=&lt;game directory&gt; or set LILITH_GAME_DIR after running BepInEx once." />
+      Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')"
+      Text="Game Mono assemblies were not found. Pass -p:GameDir=&lt;game directory&gt; or set LILITH_GAME_DIR." />
   </Target>
 </Project>

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="..\..\plugin\src\ChatModels.cs" Link="ChatModels.cs" />
   </ItemGroup>
 </Project>

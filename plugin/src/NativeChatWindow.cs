@@ -194,7 +194,7 @@ internal sealed class NativeChatWindow : IDisposable
     private void WindowThreadCore()
     {
         _threadId = GetCurrentThreadId();
-        string className = $"LilithModChat_{Environment.ProcessId}";
+        string className = $"LilithModChat_{System.Diagnostics.Process.GetCurrentProcess().Id}";
         IntPtr instance = GetModuleHandle(null);
         var windowClass = new WndClassEx
         {

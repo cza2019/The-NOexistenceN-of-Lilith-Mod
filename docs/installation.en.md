@@ -2,10 +2,12 @@
 
 ## Install
 
-1. Download `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip` from Releases and compare its SHA-256 with the published checksum.
+> **v0.3.5 requires the Mono build.** Check for `Lilith_Data/Managed/Assembly-CSharp.dll`. When upgrading from v0.3.4 or earlier, quit the game and move the old `BepInEx`, bundled `dotnet`, `winhttp.dll`, `doorstop_config.ini` and `.doorstop_version` outside the game folder as a backup before extracting the full ZIP. Restore only Mono-compatible plugins. Keep `%APPDATA%\LilithAI` and game saves.
+
+1. Download `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip` from Releases and compare its SHA-256 with the published checksum.
 2. Quit *The NOexistenceN of Lilith* from the tray and wait until Steam no longer shows **Stop**.
-3. Extract every file into the game root. `winhttp.dll`, `Lilith.exe`, `BepInEx`, and `dotnet` should be in that game directory.
-4. Start from Steam. The first IL2CPP cache build can take longer; do not force-close it while loading.
+3. Extract every file into the game root. `winhttp.dll`, `Lilith.exe`, `BepInEx`, and `doorstop_config.ini` should be in that game directory.
+4. Start from Steam.
 5. Right-click Lilith or the tray icon and open **Mod Settings**. Choose **Follow game language** or an override under **Other**, then enter an API supplied by your own model provider if you want AI chat.
 
 The package already contains BepInEx, Node.js, and the media bridge. Players do not install or pin Node globally. Mod Settings uses Windows PowerShell 5.1 included with Windows 10/11.
@@ -23,8 +25,7 @@ The viewer uses the Microsoft Edge WebView2 Evergreen Runtime normally present o
 
 ## Update
 
-Fully quit the game, then overwrite the old files with the new ZIP. API settings, sessions, and player memories under `%APPDATA%\LilithAI` are not overwritten. Changing the Mod language does not translate history or long-term memories.
-
+Follow the migration steps above before extracting the new ZIP. API settings, sessions, and player memories under `%APPDATA%\LilithAI` are not overwritten. Changing the Mod language does not translate history or long-term memories.
 
 Updates replace program files in the game directory. API keys, settings, chat history and long-term memory remain under `%APPDATA%\LilithAI`; native game saves are not included or overwritten. Keep this user data directory, and copy it separately if you want a backup. Automatic backup DNS is enabled by default. Saved and manually entered model names are preserved.
 

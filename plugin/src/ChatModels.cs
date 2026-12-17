@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LilithMod;
 
@@ -26,39 +26,32 @@ internal sealed record ChatMessage(
 
 internal static class CompanionCitationParser
 {
-    public static IReadOnlyList<ChatCitation> Parse(JsonElement root)
+    public static IReadOnlyList<ChatCitation> Parse(JObject root)
     {
         var citations = new List<ChatCitation>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!root.TryGetProperty("citations", out JsonElement value)
-            || value.ValueKind != JsonValueKind.Array)
+        if (root["citations"] is not JArray value)
         {
             return citations;
         }
-        foreach (JsonElement item in value.EnumerateArray())
+        foreach (JToken item in value)
         {
             if (citations.Count >= 5)
             {
                 break;
             }
-            if (item.ValueKind != JsonValueKind.Object) continue;
-            string url = item.TryGetProperty("url", out JsonElement urlValue)
-                && urlValue.ValueKind == JsonValueKind.String
-                ? (urlValue.GetString() ?? string.Empty).Trim()
-                : string.Empty;
+            if (item is not JObject citation) continue;
+            string url = citation["url"]?.Type == JTokenType.String ? citation["url"]!.ToString().Trim() : "";
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
                 || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
                 || !seen.Add(uri.AbsoluteUri))
             {
                 continue;
             }
-            string title = item.TryGetProperty("title", out JsonElement titleValue)
-                && titleValue.ValueKind == JsonValueKind.String
-                ? (titleValue.GetString() ?? string.Empty).Trim()
-                : string.Empty;
+            string title = citation["title"]?.Type == JTokenType.String ? citation["title"]!.ToString().Trim() : "";
             citations.Add(new ChatCitation(
-                title.Length > 160 ? title[..160] : title,
-                uri.AbsoluteUri.Length > 500 ? uri.AbsoluteUri[..500] : uri.AbsoluteUri));
+                title.Length > 160 ? title.Substring(0, 160) : title,
+                uri.AbsoluteUri.Length > 500 ? uri.AbsoluteUri.Substring(0, 500) : uri.AbsoluteUri));
         }
         return citations;
     }
@@ -80,12 +73,12 @@ internal static class NoteConversationText
 
     public static string Normalize(string text)
     {
-        string normalized = text.Replace("\r", string.Empty, StringComparison.Ordinal).Trim();
+        string normalized = text.Replace("\r", string.Empty).Trim();
         foreach (string tail in SignatureTails)
         {
             if (normalized.EndsWith(tail, StringComparison.OrdinalIgnoreCase))
             {
-                return normalized[..^tail.Length].Trim();
+                return normalized.Substring(0, normalized.Length - tail.Length).Trim();
             }
         }
         return normalized;
@@ -96,12 +89,12 @@ internal static class ChatUiScale
 {
     public static float Calculate(int screenHeight)
     {
-        return Math.Clamp(screenHeight / 1080f, 0.85f, 2.5f);
+        return Math.Max(0.85f, Math.Min(2.5f, screenHeight / 1080f));
     }
 
     public static float ClampUserScale(float scale)
     {
-        return Math.Clamp(scale, 0.5f, 2f);
+        return Math.Max(0.5f, Math.Min(2f, scale));
     }
 
     public static float FitPanelHeight(
@@ -113,7 +106,7 @@ internal static class ChatUiScale
     {
         float available = (canvasHeight - safeMargin * 2f)
             / Math.Max(ClampUserScale(userScale), 0.01f);
-        return Math.Clamp(available, compactHeight, expandedHeight);
+        return Math.Max(compactHeight, Math.Min(expandedHeight, available));
     }
 }
 
@@ -267,7 +260,7 @@ internal sealed class ChatViewModel
         {
             return false;
         }
-        ChatMessage? last = _messages.Count > 0 ? _messages[^1] : null;
+        ChatMessage? last = _messages.Count > 0 ? _messages[_messages.Count - 1] : null;
         if (last is not null && last.Speaker == ChatSpeaker.Lilith && last.Text == normalized)
         {
             return false;

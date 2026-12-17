@@ -1,24 +1,21 @@
 using System;
-using System.Runtime.Versioning;
-using Il2CppInterop.Runtime;
-using Il2CppInterop.Runtime.InteropTypes;
 
 namespace LilithMod;
 
-[SupportedOSPlatform("windows")]
 internal static class TrayIntegration
 {
     private static readonly IExternalMusicLauncher MusicLauncher = new WindowsExternalMusicLauncher();
     private static readonly ISettingsLauncher ModSettingsLauncher = SettingsLauncher.Create();
     private static LilithRuntimeBehaviour? _runtime;
-    private static Il2CppSystem.Action? _showChat;
-    private static Il2CppSystem.Action? _openConfiguration;
+    private static System.Action? _showChat;
+    private static System.Action? _openConfiguration;
     private static bool _initialized;
     private static bool _failureLogged;
-    private static IntPtr _observedTrayIdentity;
+    private static object? _observedTrayIdentity;
     private static long _trayReadySinceMs;
     private static int _registeredActionCount = -1;
 
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
     private const long TrayReadyDelayMs = 2500;
 
     public static void Bind(LilithRuntimeBehaviour runtime)
@@ -50,11 +47,11 @@ internal static class TrayIntegration
                 return;
             }
 
-            long now = Environment.TickCount64;
+            long now = Clock.ElapsedMilliseconds;
             TraySnapshot snapshot = InspectTray(tray);
-            if (snapshot.Identity != _observedTrayIdentity)
+            if (!ReferenceEquals(snapshot.Identity, _observedTrayIdentity))
             {
-                if (_observedTrayIdentity != IntPtr.Zero)
+                if (_observedTrayIdentity is not null)
                 {
                     LilithModPlugin.PluginLog.LogInfo(
                         "Native system tray instance changed; Mod entries will be registered again");
@@ -93,8 +90,8 @@ internal static class TrayIntegration
             _openConfiguration ??= (System.Action)OpenApiConfiguration;
 
             tray.AddSeparator();
-        tray.AddItem(ModLocalization.T("menu.chat"), _showChat);
-        tray.AddItem(ModLocalization.T("menu.mod_settings"), _openConfiguration);
+            tray.AddItem(ModLocalization.T("menu.chat"), _showChat);
+            tray.AddItem(ModLocalization.T("menu.mod_settings"), _openConfiguration);
             TraySnapshot registered = InspectTray(tray);
             _observedTrayIdentity = registered.Identity;
             _registeredActionCount = registered.ActionCount;
@@ -115,30 +112,14 @@ internal static class TrayIntegration
 
     private static TraySnapshot InspectTray(ISystemTray tray)
     {
-        try
+        if (tray is WindowsSystemTrayAdapter adapter && adapter._tray is SystemTray nativeTray)
         {
-            if (tray is not Il2CppObjectBase trayObject)
-            {
-                return new TraySnapshot(IntPtr.Zero, -1);
-            }
-
-            WindowsSystemTrayAdapter? adapter = trayObject.TryCast<WindowsSystemTrayAdapter>();
-            SystemTray? nativeTray = adapter?._tray;
-            if (nativeTray is null)
-            {
-                return new TraySnapshot(trayObject.Pointer, -1);
-            }
-
-            int actionCount = nativeTray._menuActions?.Count ?? -1;
-            return new TraySnapshot(nativeTray.Pointer, actionCount);
+            return new TraySnapshot(nativeTray, nativeTray._menuActions?.Count ?? -1);
         }
-        catch
-        {
-            return new TraySnapshot(IntPtr.Zero, -1);
-        }
+        return new TraySnapshot(tray, -1);
     }
 
-    private readonly record struct TraySnapshot(IntPtr Identity, int ActionCount);
+    private readonly record struct TraySnapshot(object Identity, int ActionCount);
 
     public static void OpenPlayer(ExternalMusicPlayer player, string displayName)
     {

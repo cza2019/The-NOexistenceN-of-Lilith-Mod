@@ -46,27 +46,30 @@ if (-not ($OutputDirectory.TrimEnd('\') + '\').StartsWith($distRootFull, [String
 $dotnet = Join-Path $repo 'vendor\dotnet-sdk\dotnet.exe'
 $dotnetLicense = Join-Path $repo 'vendor\dotnet-sdk\LICENSE.txt'
 $dotnetNotices = Join-Path $repo 'vendor\dotnet-sdk\ThirdPartyNotices.txt'
-$bepInExRoot = Join-Path $repo 'vendor\bepinex-769'
+$bepInExRoot = Join-Path $repo 'vendor\bepinex-5.4.23.6'
 $bepInExLicense = Join-Path $bepInExRoot 'LICENSE'
-$unityVersion = '2021.3.45'
-$unityBaseLibraries = Join-Path $GameDir "BepInEx\unity-libs\$unityVersion.zip"
-$unityBaseLibrariesSha256 = '3cfde1613715c966cb8084087c37081ed5896871b39194d45a907a69dd7da9e5'
+$monoRoot = Join-Path $repo 'vendor\unityjit-win32'
+$monoLicense = Join-Path $repo 'vendor\mono-license.txt'
+$monoFiles = foreach ($line in Get-Content -LiteralPath (Join-Path $repo 'packaging\mono-win32.sha256')) {
+    if ($line -notmatch '^([a-f0-9]{64}) \*([\w.]+\.dll)$') { throw "Bad Mono manifest entry: $line" }
+    $expected = $Matches[1]
+    $source = Join-Path $monoRoot $Matches[2]
+    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $expected) {
+        throw "Expected Windows Mono libraries from Unity 2021.3.45f1: $source"
+    }
+    $source
+}
 foreach ($required in @(
     $dotnet,
     $dotnetLicense,
     $dotnetNotices,
     $bepInExLicense,
     (Join-Path $bepInExRoot 'winhttp.dll'),
-    (Join-Path $bepInExRoot 'BepInEx\core\BepInEx.Unity.IL2CPP.dll'),
-    (Join-Path $bepInExRoot 'dotnet\coreclr.dll'),
-    $unityBaseLibraries,
-    (Join-Path $GameDir 'BepInEx\interop\Assembly-CSharp.dll')
+    (Join-Path $bepInExRoot 'BepInEx\core\BepInEx.Preloader.dll'),
+    $monoLicense,
+    (Join-Path $GameDir 'Lilith_Data\Managed\Assembly-CSharp.dll')
 )) {
     if (-not (Test-Path -LiteralPath $required)) { throw "Required build input not found: $required" }
-}
-$actualUnityBaseLibrariesSha256 = (Get-FileHash -LiteralPath $unityBaseLibraries -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualUnityBaseLibrariesSha256 -ne $unityBaseLibrariesSha256) {
-    throw "Unity $unityVersion base-libraries hash mismatch: $actualUnityBaseLibrariesSha256"
 }
 
 if ([string]::IsNullOrWhiteSpace($NodePath)) {
@@ -122,17 +125,24 @@ New-Item -ItemType Directory -Path $bepInExConfigOutput -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'packaging\BepInEx.cfg') `
     -Destination (Join-Path $bepInExConfigOutput 'BepInEx.cfg') -Force
 
-# BepInEx normally downloads these reference assemblies on the first IL2CPP
-# launch. Bundle the exact, verified archive so clean installations do not
-# depend on unity.bepinex.dev being reachable.
-$unityLibrariesOutput = Join-Path $OutputDirectory 'BepInEx\unity-libs'
-New-Item -ItemType Directory -Path $unityLibrariesOutput -Force | Out-Null
-Copy-Item -LiteralPath $unityBaseLibraries `
-    -Destination (Join-Path $unityLibrariesOutput "$unityVersion.zip") -Force
+# The game strips framework APIs needed by Harmony, process management and HTTP.
+# Doorstop resolves these first without changing Lilith_Data\Managed.
+$monoOutput = Join-Path $OutputDirectory 'BepInEx\mono'
+New-Item -ItemType Directory -Path $monoOutput -Force | Out-Null
+Copy-Item -LiteralPath $monoFiles -Destination $monoOutput
+Copy-Item -LiteralPath $monoLicense -Destination (Join-Path $OutputDirectory 'Mono-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $repo 'plugin\bin\Release\net472\Newtonsoft.Json.dll') -Destination $monoOutput
+$doorstop = Join-Path $OutputDirectory 'doorstop_config.ini'
+$ini = (Get-Content -LiteralPath $doorstop -Raw) -replace '(?m)^dll_search_path_override *=.*$', 'dll_search_path_override = BepInEx\mono'
+if ($ini -notmatch '(?m)^dll_search_path_override = BepInEx\\mono\s*$' -or
+    $ini -notmatch '(?m)^target_assembly *= *BepInEx\\core\\BepInEx.Preloader.dll\s*$') {
+    throw 'The Doorstop configuration does not target the Mono preloader and libraries.'
+}
+[IO.File]::WriteAllText($doorstop, $ini, [Text.Encoding]::ASCII)
 
 $pluginRoot = Join-Path $OutputDirectory 'BepInEx\plugins'
 New-Item -ItemType Directory -Path $pluginRoot -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'plugin\bin\Release\net6.0\LilithMod.dll') -Destination $pluginRoot
+Copy-Item -LiteralPath (Join-Path $repo 'plugin\bin\Release\net472\LilithMod.dll') -Destination $pluginRoot
 
 $companionOutput = Join-Path $pluginRoot 'companion'
 $companionSourceOutput = Join-Path $companionOutput 'src'
@@ -183,6 +193,7 @@ $nugetPackages = [Environment]::GetEnvironmentVariable('NUGET_PACKAGES', 'Proces
 if ([string]::IsNullOrWhiteSpace($nugetPackages)) {
     $nugetPackages = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages'
 }
+Copy-Item -LiteralPath (Join-Path $nugetPackages 'newtonsoft.json\13.0.3\LICENSE.md') -Destination (Join-Path $OutputDirectory 'Newtonsoft.Json-LICENSE.md')
 $webViewPackage = Join-Path $nugetPackages 'microsoft.web.webview2\1.0.4078.44'
 $webViewLicense = Join-Path $webViewPackage 'LICENSE.txt'
 $webViewNotice = Join-Path $webViewPackage 'NOTICE.txt'
@@ -216,9 +227,9 @@ $releaseManifest = [ordered]@{
     github_repository = $repository
     platform = 'win-x64'
     game = 'The NOexistenceN of Lilith'
-    bep_in_ex = '6.0.0-be.769 IL2CPP'
-    unity_base_libraries = $unityVersion
-    unity_base_libraries_sha256 = $unityBaseLibrariesSha256
+    bep_in_ex = '5.4.23.6 Mono'
+    mono_libraries = '2021.3.45f1 unityjit-win32'
+    plugin_target = 'net472'
     node = $nodeVersion
     media_bridge = 'self-contained net8.0 win-x64'
     grounding_viewer = 'self-contained net8.0 win-x64'
@@ -231,9 +242,9 @@ $releaseManifest = [ordered]@{
     (New-Object Text.UTF8Encoding($false)))
 
 $forbiddenFiles = Get-ChildItem -LiteralPath $OutputDirectory -Recurse -File | Where-Object {
-    $_.FullName -match '[\\/](interop|cache|tests?|node_modules)[\\/]' `
+    $_.FullName -match '[\\/](interop|unity-libs|dotnet|cache|tests?|node_modules)[\\/]' `
         -or $_.Name -match '\.(pdb|dmp|log)$' `
-        -or $_.Name -in @('runtime.json', 'config.json', 'auth.json')
+        -or $_.Name -in @('runtime.json', 'config.json', 'auth.json', 'Assembly-CSharp.dll', 'BepInEx.Unity.IL2CPP.dll')
 }
 if ($forbiddenFiles) {
     throw "Release contains forbidden development/runtime files:`n$($forbiddenFiles.FullName -join "`n")"
@@ -265,8 +276,7 @@ $manifestLines = foreach ($file in Get-ChildItem -LiteralPath $OutputDirectory -
 
 Write-Host "Bundle created: $OutputDirectory"
 Write-Host "Version: $version"
-Write-Host 'Bundled BepInEx: 6.0.0-be.769'
-Write-Host "Bundled Unity base libraries: $unityVersion ($unityBaseLibrariesSha256)"
+Write-Host 'Bundled BepInEx: 5.4.23.6 Mono (Windows)'
 Write-Host "Bundled Node.js: $nodeVersion"
 Write-Host 'No original-game binaries, local API configuration, runtime memory, tests, or debug symbols were copied.'
 
@@ -279,12 +289,10 @@ if (-not $SkipArchive) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
     try {
-        $unityEntryName = "BepInEx/unity-libs/$unityVersion.zip"
-        $unityEntry = $archive.Entries | Where-Object {
-            $_.FullName.Replace('\', '/') -eq $unityEntryName
-        } | Select-Object -First 1
-        if ($null -eq $unityEntry -or $unityEntry.Length -ne (Get-Item -LiteralPath $unityBaseLibraries).Length) {
-            throw "Release archive is missing the verified Unity base libraries: $unityEntryName"
+        $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+        foreach ($entry in @('BepInEx/core/BepInEx.Preloader.dll', 'BepInEx/mono/mscorlib.dll',
+                'BepInEx/mono/Newtonsoft.Json.dll', 'BepInEx/plugins/LilithMod.dll', 'doorstop_config.ini', 'winhttp.dll')) {
+            if ($entries -notcontains $entry) { throw "Missing release archive entry: $entry" }
         }
     }
     finally {

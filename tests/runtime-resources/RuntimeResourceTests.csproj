@@ -7,6 +7,7 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="..\..\plugin\src\MediaPollCoordinator.cs" Link="MediaPollCoordinator.cs" />
     <Compile Include="..\..\plugin\src\CompanionRuntimeCache.cs" Link="CompanionRuntimeCache.cs" />
     <Compile Include="..\..\plugin\src\StartupUpdateCoordinator.cs" Link="StartupUpdateCoordinator.cs" />

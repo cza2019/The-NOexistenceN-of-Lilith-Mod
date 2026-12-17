@@ -4,11 +4,10 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Text.Json;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
-using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
 
 namespace LilithMod;
@@ -23,7 +22,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
     private readonly PlayerNameBridge _playerNameBridge = new();
     private readonly StartupUpdateCoordinator _startupUpdateCheck = new();
     private CancellationTokenSource _lifetime = new();
-    private string _input = "";
     private string _lastReply = "";
     private string _status = "";
     private bool _requestPending;
@@ -34,10 +32,9 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
     private bool _chatHistoryLoading;
     private float _nextChatHistoryLoad;
     private float _nextCompanionHealthCheck;
-    private bool _playerNameLogged;
     private float _nextMusicBehaviorSync;
-    private object? _forcedMusicScheduler;
-    private ILilithBehavior? _forcedMusicBehavior;
+    private LilithIdleScheduler? _forcedMusicScheduler;
+    private MusicListeningBehavior? _forcedMusicBehavior;
     private LilithBehaviorContext? _forcedMusicContext;
     private bool _musicBehaviorSyncLogged;
     private bool _musicSwayLogged;
@@ -50,12 +47,11 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
     private GUIStyle? _replyStyle;
     private GUIStyle? _statusStyle;
     private Rect _panel = new(24, 24, 520, 300);
-    private readonly NativeChatWindow _chatWindow;
+    private NativeChatWindow _chatWindow = null!;
 
-    [HideFromIl2Cpp]
     private RuntimeChatState ChatState => RuntimeChatState.Shared;
 
-    public LilithRuntimeBehaviour(IntPtr pointer) : base(pointer)
+    private void Awake()
     {
         _chatWindow = new NativeChatWindow(
             message => _mainThread.Enqueue(() => SubmitText(message)),
@@ -86,12 +82,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         if (!_chatHistoryLoaded && !_chatHistoryLoading && Time.unscaledTime >= _nextChatHistoryLoad)
         {
             RequestChatHistory();
-        }
-
-        if (!_playerNameLogged)
-        {
-            _playerNameLogged = true;
-            LilithModPlugin.PluginLog.LogInfo($"Player name resolved: {PlayerName()}");
         }
 
         bool windowsF8 = UserInterfacePatches.PollChatHotkey();
@@ -144,7 +134,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         EnsureStyles();
         if (!string.IsNullOrWhiteSpace(_lastReply) && Time.unscaledTime <= _replyUntil)
         {
-            GUI.Label(FallbackReplyRect(), _lastReply, _replyStyle);
+            GUI.Label(FallbackReplyRect(), new GUIContent(_lastReply), _replyStyle);
         }
     }
 
@@ -155,7 +145,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             && _forcedMusicBehavior is not null
             && _forcedMusicContext is not null)
         {
-            MaintainOriginalMusicSway(_forcedMusicBehavior);
+            _forcedMusicBehavior._holdSway = true;
         }
     }
 
@@ -187,11 +177,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         _playerNameBridge.Dispose();
         CrossScreenDragFeature.Shutdown();
         LilithModPlugin.ShutdownCompanion();
-    }
-
-    private void Submit()
-    {
-        SubmitText(_input);
     }
 
     private void EnsureChatWindowInitialized()
@@ -239,7 +224,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         LilithModPlugin.PluginLog.LogInfo("External music auto-monitor armed");
     }
 
-    [HideFromIl2Cpp]
     private void BeginStartupUpdateCheck()
     {
         CompanionTasks.CheckForUpdate(
@@ -250,7 +234,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             () => _mainThread.Enqueue(RetryStartupUpdateCheck));
     }
 
-    [HideFromIl2Cpp]
     private void CompleteStartupUpdateCheck(StartupUpdateResult result)
     {
         if (!_startupUpdateCheck.Complete())
@@ -270,7 +253,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
                 : "Startup update check was unavailable");
     }
 
-    [HideFromIl2Cpp]
     private void RetryStartupUpdateCheck()
     {
         if (_startupUpdateCheck.RetryAfterCompanionUnavailable(Time.unscaledTime))
@@ -283,7 +265,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             "Startup update check skipped because Companion did not become ready");
     }
 
-    [HideFromIl2Cpp]
     private void ShowChat(ChatOpenReason reason)
     {
         EnsureChatWindowInitialized();
@@ -314,13 +295,10 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             _client,
             SessionId,
             _lifetime.Token,
-            historyJson => _mainThread.Enqueue(() =>
+            history => _mainThread.Enqueue(() =>
             {
                 _chatHistoryLoading = false;
                 _chatHistoryLoaded = true;
-                IReadOnlyList<CompanionHistoryMessage> history = JsonSerializer
-                    .Deserialize<List<CompanionHistoryMessage>>(historyJson)
-                    ?? new List<CompanionHistoryMessage>();
                 ChatState.Model.MergeHistory(history);
                 ChatState.View?.SetMessages(ChatState.Model.Messages);
                 LilithModPlugin.PluginLog.LogInfo($"Chat history loaded: {history.Count} messages");
@@ -333,7 +311,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             }));
     }
 
-    [HideFromIl2Cpp]
     private void AppendChatMessage(
         ChatSpeaker speaker,
         string text,
@@ -366,7 +343,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         ChatState.View?.SetBusy(busy, status);
     }
 
-    [HideFromIl2Cpp]
     private static string SpeakerName(ChatSpeaker speaker)
     {
         return speaker switch
@@ -423,7 +399,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         SetChatBusy(_requestPending, _requestPending ? ModLocalization.T("chat.status.thinking") : string.Empty);
         if (!string.IsNullOrWhiteSpace(error))
         {
-            PluginLogWarning(error);
+            PluginLogWarning(error!);
         }
         else
         {
@@ -434,7 +410,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         }
         if (!string.IsNullOrWhiteSpace(pending))
         {
-            SubmitText(pending);
+            SubmitText(pending!);
         }
     }
 
@@ -506,7 +482,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         });
     }
 
-    [HideFromIl2Cpp]
     private void BeginMediaPoll()
     {
         if (!_mediaPollCoordinator.TryBegin())
@@ -523,7 +498,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             TaskScheduler.Default);
     }
 
-    [HideFromIl2Cpp]
     private void CompleteMediaPoll(Task<ExternalMediaState> poll)
     {
         bool shouldApply = _mediaPollCoordinator.Complete();
@@ -546,7 +520,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         ExternalMusicState.Update(ExternalMediaState.Unavailable);
     }
 
-    [HideFromIl2Cpp]
     private void ApplyMediaState(ExternalMediaState state)
     {
         bool before = ExternalMusicState.Playing;
@@ -574,35 +547,22 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         try
         {
             CharacterController? controller = CharacterController.s_activeInstance;
-            object? tree = controller?.BehaviorTreeComp;
-            if (tree is null)
-            {
-                LogMusicSyncOnce("Music sync: BehaviorTreeComp is null");
-                return;
-            }
-            object? source = tree?.GetType().GetMethod("GetBehaviorSource")?.Invoke(tree, null);
-            if (source is null)
-            {
-                LogMusicSyncOnce("Music sync: BehaviorSource is null");
-                return;
-            }
-            object? scheduler = FindScheduler(source);
+            var source = controller?.BehaviorTreeComp?.GetBehaviorSource();
+            var scheduler = FindScheduler(source?.EntryTask) ?? FindScheduler(source?.RootTask);
             if (scheduler is null)
             {
                 LogMusicSyncOnce("Music sync: EntryTask/RootTask could not cast to LilithIdleSchedulerRootTask");
                 return;
             }
 
-            ILilithBehavior? music = FindMusicCandidate(scheduler);
+            var music = scheduler.Candidates.OfType<MusicListeningBehavior>().FirstOrDefault();
             if (music is null)
             {
                 LogMusicSyncOnce("Music sync: LilithIdleScheduler has no MusicListeningBehavior candidate");
                 return;
             }
 
-            PropertyInfo? activeProperty = scheduler.GetType().GetProperty(
-                "_active", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            object? active = scheduler.GetType().GetProperty("ActiveBehavior")?.GetValue(scheduler);
+            var active = scheduler.ActiveBehavior;
             if (ReferenceEquals(active, music) || Equals(active, music))
             {
                 _forcedMusicScheduler = scheduler;
@@ -618,26 +578,13 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
                 return;
             }
 
-            if (activeProperty is null || !activeProperty.CanWrite)
-            {
-                throw new InvalidOperationException("LilithIdleScheduler._active setter is unavailable");
-            }
-
-            activeProperty.SetValue(scheduler, music);
-            LilithBehaviorContext? context = scheduler.GetType().GetProperty(
-                "_ctx", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(scheduler)
-                as LilithBehaviorContext;
-            MethodInfo? begin = music.GetType().GetMethod("Begin");
-            if (context is null || begin is null)
-            {
-                activeProperty.SetValue(scheduler, null);
-                throw new InvalidOperationException("MusicListeningBehavior.Begin context is unavailable");
-            }
-            begin.Invoke(music, new[] { context });
-            ApplyOriginalMusicSway(music, context, true);
+            var context = scheduler._ctx;
+            music.Begin(context);
+            scheduler._active = music;
             _forcedMusicScheduler = scheduler;
             _forcedMusicBehavior = music;
             _forcedMusicContext = context;
+            ApplyOriginalMusicSway(music, context, true);
             ExternalMusicState.MarkBehaviorConsumed(true);
             if (!_musicBehaviorSyncLogged)
             {
@@ -662,111 +609,18 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         LilithModPlugin.PluginLog.LogWarning(message);
     }
 
-    private static object? FindScheduler(object source)
+    private static LilithIdleScheduler? FindScheduler(BehaviorDesigner.Runtime.Tasks.Task? task, int depth = 0)
     {
-        Type sourceType = source.GetType();
-        foreach (string propertyName in new[] { "EntryTask", "RootTask" })
+        if (task is LilithIdleSchedulerRootTask root)
         {
-            object? task = sourceType.GetProperty(propertyName)?.GetValue(source);
-            if (task is not Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase taskObject)
+            return root._scheduler;
+        }
+        if (depth < 12 && task is BehaviorDesigner.Runtime.Tasks.ParentTask parent && parent.Children is not null)
+        {
+            foreach (var child in parent.Children)
             {
-                continue;
-            }
-
-            object? scheduler = FindSchedulerInTask(taskObject, propertyName, 0);
-            if (scheduler is not null)
-            {
-                return scheduler;
-            }
-        }
-        return null;
-    }
-
-    private static object? FindSchedulerInTask(
-        Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase taskObject,
-        string path,
-        int depth)
-    {
-        if (depth > 12)
-        {
-            return null;
-        }
-
-        LilithIdleSchedulerRootTask? typedRoot = taskObject.TryCast<LilithIdleSchedulerRootTask>();
-        if (typedRoot is not null)
-        {
-            return typeof(LilithIdleSchedulerRootTask).GetProperty(
-                "_scheduler", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(typedRoot);
-        }
-
-        string nativeName = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_name_(taskObject.ObjectClass)
-            ?? string.Empty;
-        if (string.Equals(nativeName, nameof(LilithIdleSchedulerRootTask), StringComparison.Ordinal))
-        {
-            LilithIdleSchedulerRootTask wrappedRoot = new(taskObject.Pointer);
-            return typeof(LilithIdleSchedulerRootTask).GetProperty(
-                "_scheduler", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(wrappedRoot);
-        }
-
-        BehaviorDesigner.Runtime.Tasks.ParentTask? parent =
-            taskObject.TryCast<BehaviorDesigner.Runtime.Tasks.ParentTask>();
-        object? children = parent?.Children;
-        if (children is null)
-        {
-            return null;
-        }
-
-        Type listType = children.GetType();
-        int count = listType.GetProperty("Count")?.GetValue(children) is int value ? value : 0;
-        PropertyInfo? item = listType.GetProperty("Item");
-        for (int index = 0; index < count && item is not null; index++)
-        {
-            object? child = item.GetValue(children, new object[] { index });
-            if (child is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase childObject)
-            {
-                object? scheduler = FindSchedulerInTask(childObject, $"{path}.Children[{index}]", depth + 1);
-                if (scheduler is not null)
-                {
-                    return scheduler;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static ILilithBehavior? FindMusicCandidate(object scheduler)
-    {
-        Type schedulerType = scheduler.GetType();
-        object? candidates = schedulerType.GetProperty(
-            "_candidates", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(scheduler)
-            ?? schedulerType.GetProperty("Candidates")?.GetValue(scheduler);
-        if (candidates is null)
-        {
-            return null;
-        }
-
-        Type listType = candidates.GetType();
-        object? countValue = listType.GetProperty("Count")?.GetValue(candidates);
-        int count = countValue is int value ? value : 0;
-        PropertyInfo? item = listType.GetProperty("Item");
-        for (int index = 0; index < count && item is not null; index++)
-        {
-            object? candidate = item.GetValue(candidates, new object[] { index });
-            if (candidate is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase candidateObject)
-            {
-                MusicListeningBehavior? music = candidateObject.TryCast<MusicListeningBehavior>();
-                if (music is not null)
-                {
-                    // Keep the interface wrapper returned by List<ILilithBehavior>.
-                    // Reflection will not coerce the derived IL2CPP wrapper back
-                    // to ILilithBehavior when assigning LilithIdleScheduler._active.
-                    return candidateObject.TryCast<ILilithBehavior>();
-                }
-            }
-            else if (candidate is MusicListeningBehavior)
-            {
-                return candidate as ILilithBehavior;
+                var scheduler = FindScheduler(child, depth + 1);
+                if (scheduler is not null) return scheduler;
             }
         }
         return null;
@@ -791,27 +645,13 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             bool canPlayExit = ownedMusicAnimation
                 && !ExternalMusicState.Playing
                 && MusicBehaviorEligibility.IsAllowed();
-            LilithBehaviorContext? context = _forcedMusicContext
-                ?? _forcedMusicScheduler.GetType().GetProperty(
-                    "_ctx", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    ?.GetValue(_forcedMusicScheduler) as LilithBehaviorContext;
-            if (context is not null)
-            {
-                ApplyOriginalMusicSway(_forcedMusicBehavior, context, false);
-            }
-            object? active = _forcedMusicScheduler.GetType().GetProperty("ActiveBehavior")
-                ?.GetValue(_forcedMusicScheduler);
-            bool musicIsActive = ReferenceEquals(active, _forcedMusicBehavior) || Equals(active, _forcedMusicBehavior);
+            var context = _forcedMusicContext ?? _forcedMusicScheduler._ctx;
+            ApplyOriginalMusicSway(_forcedMusicBehavior, context, false);
+            bool musicIsActive = ReferenceEquals(_forcedMusicScheduler.ActiveBehavior, _forcedMusicBehavior);
             if (musicIsActive)
             {
-                if (context is not null)
-                {
-                    _forcedMusicBehavior.GetType().GetMethod("End")
-                        ?.Invoke(_forcedMusicBehavior, new[] { context });
-                }
-                PropertyInfo? activeProperty = _forcedMusicScheduler.GetType().GetProperty(
-                    "_active", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                activeProperty?.SetValue(_forcedMusicScheduler, null);
+                _forcedMusicBehavior.End(context);
+                _forcedMusicScheduler._active = null;
             }
             if (canPlayExit)
             {
@@ -857,7 +697,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
         const float loopEnd = 4.4666667f;
         const float fullDuration = 5.466667f;
         float animationTime = GetTrackFloat(entry, "AnimationTime", loopStart);
-        animationTime = Math.Clamp(animationTime, loopStart, loopEnd);
+        animationTime = Math.Max(loopStart, Math.Min(loopEnd, animationTime));
         SetTrackValue(entry, "Loop", false);
         SetTrackValue(entry, "AnimationStart", loopStart);
         SetTrackValue(entry, "AnimationEnd", fullDuration);
@@ -891,7 +731,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
 
         try
         {
-            object? stateManager = typeof(CharacterController).GetProperty(
+            object? stateManager = typeof(CharacterController).GetField(
                 "_lilithStateManager", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 ?.GetValue(controller);
             MethodInfo? returnIdle = stateManager?.GetType().GetMethod(
@@ -913,7 +753,7 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
     }
 
     private void ApplyOriginalMusicSway(
-        ILilithBehavior behavior,
+        MusicListeningBehavior behavior,
         LilithBehaviorContext context,
         bool enabled)
     {
@@ -923,24 +763,8 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             throw new InvalidOperationException("CharacterController is unavailable for music animation");
         }
 
-        if (behavior is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase behaviorObject)
-        {
-            MusicListeningBehavior? concrete = behaviorObject.TryCast<MusicListeningBehavior>();
-            if (concrete is not null)
-            {
-                typeof(MusicListeningBehavior).GetProperty(
-                    "_holdSway", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    ?.SetValue(concrete, enabled);
-            }
-        }
-
-        MethodInfo? setEmotion = typeof(MusicListeningBehavior).GetMethod(
-            "SetEmotion", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-        if (setEmotion is null)
-        {
-            throw new InvalidOperationException("MusicListeningBehavior.SetEmotion is unavailable");
-        }
-        setEmotion.Invoke(null, new object?[] { context, enabled });
+        behavior._holdSway = enabled;
+        MusicListeningBehavior.SetEmotion(context, enabled);
 
         if (enabled && !_musicAnimationStarted)
         {
@@ -960,40 +784,24 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
     private static string ResolveMusicAnimationName(CharacterController controller)
     {
         string current = GetTrackAnimationName(GetCurrentTrackEntry(controller, 0));
-        if (current.Contains("pajamas", StringComparison.OrdinalIgnoreCase))
+        if (current.IndexOf("pajamas", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             return "stand_pajamas_music";
         }
-        if (current.Contains("casual", StringComparison.OrdinalIgnoreCase))
+        if (current.IndexOf("casual", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             return "stand_casual_music";
         }
 
-        object? stateManager = typeof(CharacterController).GetProperty(
+        object? stateManager = typeof(CharacterController).GetField(
             "_lilithStateManager", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?.GetValue(controller);
         string clothing = stateManager?.GetType().GetProperty(
             "ClothingState", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?.GetValue(stateManager)?.ToString() ?? "";
-        return clothing.Contains("Pajamas", StringComparison.OrdinalIgnoreCase)
+        return clothing.IndexOf("Pajamas", StringComparison.OrdinalIgnoreCase) >= 0
             ? "stand_pajamas_music"
             : "stand_casual_music";
-    }
-
-    private static void MaintainOriginalMusicSway(ILilithBehavior behavior)
-    {
-        if (behavior is not Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase behaviorObject)
-        {
-            return;
-        }
-
-        MusicListeningBehavior? concrete = behaviorObject.TryCast<MusicListeningBehavior>();
-        if (concrete is not null)
-        {
-            typeof(MusicListeningBehavior).GetProperty(
-                "_holdSway", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                ?.SetValue(concrete, true);
-        }
     }
 
     private static void ConfigureMusicLoop(CharacterController controller)
@@ -1090,7 +898,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
             return;
         }
 
-        _input = "";
         _requestPending = true;
         _status = ModLocalization.T("chat.status.thinking");
         SetChatBusy(true, ModLocalization.T("chat.status.thinking"));
@@ -1114,33 +921,6 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
                     SetChatBusy(false);
                 });
             });
-    }
-
-    private void CaptureInput()
-    {
-        string typed = Input.inputString;
-        foreach (char character in typed)
-        {
-            if (character == '\b')
-            {
-                if (_input.Length > 0)
-                {
-                    _input = _input.Substring(0, _input.Length - 1);
-                }
-            }
-            else if (character != '\r' && character != '\n' && !char.IsControl(character))
-            {
-                if (_input.Length < 2000)
-                {
-                    _input += character;
-                }
-            }
-        }
-
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-        {
-            Submit();
-        }
     }
 
     private void ApplyReply(
@@ -1283,9 +1063,10 @@ public sealed class LilithRuntimeBehaviour : MonoBehaviour
                 clipping = TextClipping.Clip,
                 fontSize = 24,
                 wordWrap = true,
-                richText = false,
-                padding = new RectOffset(8, 8, 4, 4)
+                richText = false
             };
+            _replyStyle.padding.left = _replyStyle.padding.right = 8;
+            _replyStyle.padding.top = _replyStyle.padding.bottom = 4;
             _replyStyle.normal.textColor = Color.white;
         }
         if (_statusStyle is null)

@@ -5,7 +5,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,7 +14,7 @@ namespace LilithMod;
 
 internal sealed class CompanionClient
 {
-    private static readonly HttpClient Http = new()
+    private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(40)
     };
@@ -54,15 +55,14 @@ internal sealed class CompanionClient
         RuntimeResponse response = await SendRuntimeRequestAsync(
             HttpMethod.Post,
             $"/v1/session/{Uri.EscapeDataString(sessionId)}/message",
-            JsonSerializer.Serialize(payload),
+            JsonConvert.SerializeObject(payload),
             cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException($"Companion HTTP {(int)response.StatusCode}");
         }
 
-        using JsonDocument document = JsonDocument.Parse(response.Json);
-        JsonElement root = document.RootElement;
+        var root = JObject.Parse(response.Json);
         string text = ReadString(root, "text");
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -71,12 +71,12 @@ internal sealed class CompanionClient
 
         string emotion = "neutral";
         int durationMs = 3000;
-        if (root.TryGetProperty("ui", out JsonElement ui))
+        if (root["ui"] is JObject ui)
         {
             emotion = ReadString(ui, "emotion", "neutral");
-            if (ui.TryGetProperty("duration_ms", out JsonElement duration) && duration.TryGetInt32(out int parsed))
+            if (ui.Value<int?>("duration_ms") is int parsed)
             {
-                durationMs = Math.Clamp(parsed, 500, 45000);
+                durationMs = Math.Max(500, Math.Min(45000, parsed));
             }
         }
 
@@ -101,9 +101,8 @@ internal sealed class CompanionClient
             return ExternalMediaState.Unavailable;
         }
 
-        using JsonDocument document = JsonDocument.Parse(response.Json);
-        JsonElement root = document.RootElement;
-        bool playing = root.TryGetProperty("playing", out JsonElement value) && value.ValueKind == JsonValueKind.True;
+        var root = JObject.Parse(response.Json);
+        bool playing = root.Value<bool?>("playing") == true;
         return new ExternalMediaState(
             playing,
             ReadString(root, "source"),
@@ -125,8 +124,7 @@ internal sealed class CompanionClient
             throw new InvalidOperationException($"Companion HTTP {(int)response.StatusCode}");
         }
 
-        using JsonDocument document = JsonDocument.Parse(response.Json);
-        JsonElement root = document.RootElement;
+        var root = JObject.Parse(response.Json);
         string status = ReadString(root, "status", "unavailable");
         string latestVersion = ReadString(root, "latest_version");
         string releaseUrl = ReadString(root, "release_url");
@@ -156,15 +154,14 @@ internal sealed class CompanionClient
             throw new InvalidOperationException($"Companion HTTP {(int)response.StatusCode}");
         }
 
-        using JsonDocument document = JsonDocument.Parse(response.Json);
+        var root = JObject.Parse(response.Json);
         var messages = new List<CompanionHistoryMessage>();
-        if (!document.RootElement.TryGetProperty("messages", out JsonElement history)
-            || history.ValueKind != JsonValueKind.Array)
+        if (root["messages"] is not JArray history)
         {
             return messages;
         }
 
-        foreach (JsonElement item in history.EnumerateArray())
+        foreach (JToken item in history)
         {
             string role = ReadString(item, "role");
             string content = ReadString(item, "content").Trim();
@@ -212,14 +209,14 @@ internal sealed class CompanionClient
         RuntimeResponse response = await SendRuntimeRequestAsync(
             HttpMethod.Post,
             "/v1/control",
-            JsonSerializer.Serialize(payload),
+            JsonConvert.SerializeObject(payload),
             cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException($"Companion HTTP {(int)response.StatusCode}");
         }
-        using JsonDocument document = JsonDocument.Parse(response.Json);
-        if (!document.RootElement.TryGetProperty("ok", out JsonElement ok) || ok.ValueKind != JsonValueKind.True)
+        var root = JObject.Parse(response.Json);
+        if (root.Value<bool?>("ok") != true)
         {
             throw new InvalidOperationException("Companion did not confirm the control action");
         }
@@ -234,7 +231,8 @@ internal sealed class CompanionClient
         for (int attempt = 0; attempt < 2; attempt++)
         {
             CompanionRuntimeEndpoint runtime = _runtime.Load();
-            string target = $"http://{runtime.Host}:{runtime.Port}{path}";
+            string host = runtime.Host == "::1" ? "[::1]" : runtime.Host;
+            string target = $"http://{host}:{runtime.Port}{path}";
             try
             {
                 using var request = new HttpRequestMessage(method, target);
@@ -245,7 +243,7 @@ internal sealed class CompanionClient
                 }
 
                 using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                string responseJson = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                string responseJson = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (attempt == 0
                     && (response.StatusCode == HttpStatusCode.Unauthorized
                         || response.StatusCode == HttpStatusCode.Forbidden))
@@ -264,10 +262,10 @@ internal sealed class CompanionClient
         throw new InvalidOperationException("Companion connection failed after refreshing runtime metadata");
     }
 
-    private static string ReadString(JsonElement element, string property, string fallback = "")
+    private static string ReadString(JToken element, string property, string fallback = "")
     {
-        return element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? fallback
+        return element is JObject obj && obj[property]?.Type == JTokenType.String
+            ? obj[property]!.ToString()
             : fallback;
     }
 

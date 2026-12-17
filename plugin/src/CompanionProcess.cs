@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LilithMod;
 
@@ -59,10 +59,10 @@ internal sealed class CompanionProcess : IDisposable
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            startInfo.ArgumentList.Add(script);
-            startInfo.Environment["LILITH_CHARACTER_FILE"] = Path.Combine(pluginRoot, "character", "lilith.json");
-            startInfo.Environment["LILITH_LORE_FILE"] = Path.Combine(pluginRoot, "character", "lore", "index.json");
-            startInfo.Environment["LILITH_GAME_PID"] = Environment.ProcessId.ToString();
+            startInfo.Arguments = $"\"{script}\"";
+            startInfo.EnvironmentVariables["LILITH_CHARACTER_FILE"] = Path.Combine(pluginRoot, "character", "lilith.json");
+            startInfo.EnvironmentVariables["LILITH_LORE_FILE"] = Path.Combine(pluginRoot, "character", "lore", "index.json");
+            startInfo.EnvironmentVariables["LILITH_GAME_PID"] = System.Diagnostics.Process.GetCurrentProcess().Id.ToString();
             Process? process = Process.Start(startInfo);
             if (process is null)
             {
@@ -115,7 +115,7 @@ internal sealed class CompanionProcess : IDisposable
         {
             if (!_process.HasExited)
             {
-                _process.Kill(true);
+                _process.Kill();
                 _process.WaitForExit(2000);
             }
         }
@@ -139,12 +139,12 @@ internal sealed class CompanionProcess : IDisposable
         }
         try
         {
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(runtimePath));
-            if (!document.RootElement.TryGetProperty("pid", out JsonElement value) || !value.TryGetInt32(out int pid))
+            var document = JObject.Parse(File.ReadAllText(runtimePath));
+            if (document.Value<int?>("pid") is not int pid)
             {
                 return false;
             }
-            Process process = Process.GetProcessById(pid);
+            using Process process = Process.GetProcessById(pid);
             return !process.HasExited && string.Equals(process.ProcessName, "node", StringComparison.OrdinalIgnoreCase);
         }
         catch
@@ -168,10 +168,8 @@ internal sealed class CompanionProcess : IDisposable
             }
             if (expectedProcessId.HasValue)
             {
-                using JsonDocument document = JsonDocument.Parse(File.ReadAllText(runtimePath));
-                if (!document.RootElement.TryGetProperty("pid", out JsonElement value)
-                    || !value.TryGetInt32(out int runtimeProcessId)
-                    || runtimeProcessId != expectedProcessId.Value)
+                var document = JObject.Parse(File.ReadAllText(runtimePath));
+                if (document.Value<int?>("pid") != expectedProcessId.Value)
                 {
                     return;
                 }

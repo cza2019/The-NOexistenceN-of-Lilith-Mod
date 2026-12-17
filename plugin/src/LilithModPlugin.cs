@@ -3,16 +3,15 @@ using System.IO;
 using System.Threading;
 using BepInEx;
 using HarmonyLib;
-using BepInEx.Unity.IL2CPP;
 
 namespace LilithMod;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-public sealed class LilithModPlugin : BasePlugin
+public sealed class LilithModPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.codex.lilith.mod";
     public const string PluginName = "Lilith Mod";
-    public const string PluginVersion = "0.3.4";
+    public const string PluginVersion = "0.3.5";
 
     internal static BepInEx.Logging.ManualLogSource PluginLog { get; private set; } = null!;
     private static LilithModPlugin? _instance;
@@ -20,13 +19,13 @@ public sealed class LilithModPlugin : BasePlugin
     private Harmony? _harmony;
     private CompanionProcess? _companion;
 
-    public override void Load()
+    private void Awake()
     {
         _instance = this;
-        PluginLog = Log;
-        Log.LogInfo($"{PluginName} {PluginVersion} loaded");
-        Log.LogInfo($"Process: {Environment.ProcessPath}");
-        Log.LogInfo($"Runtime: {Environment.Version}");
+        PluginLog = Logger;
+        Logger.LogInfo($"{PluginName} {PluginVersion} loaded");
+        Logger.LogInfo($"Process: {Paths.ExecutablePath}");
+        Logger.LogInfo($"Runtime: {Environment.Version}");
 
         bool noPatches = File.Exists(Path.Combine(Paths.PluginPath, "LilithMod.no-patches"));
         bool noRuntime = File.Exists(Path.Combine(Paths.PluginPath, "LilithMod.no-runtime"));
@@ -44,38 +43,45 @@ public sealed class LilithModPlugin : BasePlugin
         }
         if (File.Exists(Path.Combine(Paths.PluginPath, "LilithMod.probe-only")) && !noPatches && !noRuntime && !fullMode)
         {
-            Log.LogWarning("Probe-only sentinel present; runtime component and patches are disabled");
+            Logger.LogWarning("Probe-only sentinel present; runtime component and patches are disabled");
             return;
         }
 
         if (!noPatches)
         {
             _harmony = new Harmony(PluginGuid);
-            _harmony.PatchAll(typeof(UserInterfacePatches));
-            CrossScreenDragPatches.Apply(_harmony);
-            Log.LogInfo("User interface polling registered");
+            try
+            {
+                _harmony.PatchAll(typeof(LilithModPlugin).Assembly);
+                CrossScreenDragPatches.Apply(_harmony);
+                Logger.LogInfo("Game hooks registered");
+            }
+            catch (Exception error)
+            {
+                // F8, the tray and Companion can still work if an optional hook breaks.
+                Logger.LogError($"Some game hooks failed. Try F8 for chat. {error}");
+            }
         }
         if (!noRuntime)
         {
             _companion = CompanionProcess.TryStart();
-            AddComponent<LilithRuntimeBehaviour>();
+            gameObject.AddComponent<LilithRuntimeBehaviour>();
         }
         if (noPatches || noRuntime)
         {
-            Log.LogWarning($"Diagnostic sentinel active: noPatches={noPatches}, noRuntime={noRuntime}");
+            Logger.LogWarning($"Diagnostic sentinel active: noPatches={noPatches}, noRuntime={noRuntime}");
         }
-        Log.LogInfo($"Runtime chat component registered: {!noRuntime}; music-menu UI patch registered: {!noPatches}");
+        Logger.LogInfo($"Runtime chat component registered: {!noRuntime}");
     }
 
-    public override bool Unload()
+    private void OnDestroy()
     {
-        _harmony?.UnpatchSelf();
         StopCompanion();
         if (ReferenceEquals(_instance, this))
         {
             _instance = null;
         }
-        return true;
+        _harmony?.UnpatchSelf();
     }
 
     internal static void ShutdownCompanion()
@@ -100,7 +106,7 @@ public sealed class LilithModPlugin : BasePlugin
         }
         CompanionProcess? previous = Interlocked.Exchange(ref _companion, null);
         previous?.Dispose();
-        Log.LogWarning("Companion is unavailable; attempting restart");
+        Logger.LogWarning("Companion is unavailable; attempting restart");
         _companion = CompanionProcess.TryStart();
     }
 
@@ -111,7 +117,7 @@ public sealed class LilithModPlugin : BasePlugin
         {
             return;
         }
-        Log.LogInfo("Stopping Companion process");
+        Logger.LogInfo("Stopping Companion process");
         companion.Dispose();
     }
 }

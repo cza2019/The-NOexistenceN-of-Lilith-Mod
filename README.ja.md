@@ -8,7 +8,7 @@
 
 Steamのデスクトップペット『The NOexistenceN of Lilith』に、生成AIとの会話、プレイヤーの長期記憶、原作知識のローカル検索、関連するPC状態、外部音楽との連動を追加します。プレイヤーは自分のモデルサービスを設定するか、AIを設定せず音楽同期だけを利用できます。
 
-> 現在のバージョン：0.3.4 · Windows 10/11 x64
+> 現在のバージョン：0.3.5 · Windows 10/11 x64
 
 ## 主な機能
 
@@ -23,13 +23,15 @@ Steamのデスクトップペット『The NOexistenceN of Lilith』に、生成A
 
 ## インストール
 
-1. GitHub Releasesから `The-NOexistenceN-of-Lilith-Mod-v0.3.4-win-x64.zip` をダウンロードします。
+> **v0.3.5 は Mono 版専用です。** `Lilith_Data/Managed/Assembly-CSharp.dll` があることを確認してください。v0.3.4 以前からの更新時はゲームを終了し、旧版の `BepInEx`、同梱の `dotnet`、`winhttp.dll`、`doorstop_config.ini`、`.doorstop_version` をゲームフォルダーの外に退避してから、新しい ZIP をすべて展開します。他のプラグインは Mono 対応版だけを戻してください。`%APPDATA%\LilithAI` とセーブデータは残してください。
+
+1. GitHub Releasesから `The-NOexistenceN-of-Lilith-Mod-v0.3.5-win-x64.zip` をダウンロードします。
 2. 『The NOexistenceN of Lilith』を完全に終了します。
 3. ZIPの全内容をゲームのルートへ展開し、`winhttp.dll` と `Lilith.exe` を同じ階層に置きます。
 4. Steamから起動します。BepInExの初回起動は少し長くなることがあります。
 5. リリスまたはトレイアイコンを右クリックし、「Mod設定」で言語と自分のモデルAPIを設定します。
 
-パッケージにはBepInEx 6 IL2CPP、Unity基本ライブラリ、Node.js 24 LTS、自己完結型メディアブリッジが含まれます。別途インストールは不要です。詳しくは[インストール・更新・削除](docs/installation.ja.md)を参照してください。
+パッケージにはBepInEx 5 Mono、Windows Mono ライブラリ、Node.js 24 LTS、自己完結型メディアブリッジが含まれます。別途インストールは不要です。詳しくは[インストール・更新・削除](docs/installation.ja.md)を参照してください。
 
 ## Gemini と Google Search
 

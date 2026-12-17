@@ -13,12 +13,14 @@
 
 ## 首次安装
 
+> **v0.3.5 仅适用于 Mono 版游戏。** 先检查游戏目录中有 `Lilith_Data/Managed/Assembly-CSharp.dll`。从 v0.3.4 或更早版本升级时，退出游戏，将旧版 `BepInEx`、随旧包安装的 `dotnet`、`winhttp.dll`、`doorstop_config.ini` 和 `.doorstop_version` 移到游戏目录外备份，再解压完整新包。其他插件需确认兼容 Mono 后再恢复。保留 `%APPDATA%\LilithAI` 和游戏存档。
+
 1. 完全退出游戏，并确认 Steam按钮已经从“停止”恢复为“开始游戏”。
 2. 下载与 Release 标签一致的 Windows x64 ZIP，并核对 SHA-256。
 3. 在 Steam库中右键游戏，选择“管理 → 浏览本地文件”。
 4. 将 ZIP 内全部文件解压到该目录，而不是新建一层同名文件夹。
 5. 确认 `Lilith.exe`、`winhttp.dll` 和 `doorstop_config.ini` 位于同一目录。
-6. 从 Steam启动游戏。首次运行会使用包内附带的 Unity基础库在本地生成 BepInEx IL2CPP缓存，耗时可能较长，但不需要连接 `unity.bepinex.dev`。
+6. 从 Steam启动游戏。
 7. 打开“Mod设置 → 其他”，选择跟随游戏或手动指定 Mod 语言；再按需配置模型服务并点击“测试连接”。
 
 游戏启动后会在后台检查一次 GitHub 最新正式版。已经是最新版或网络不可用时不会弹窗；发现新版时只询问是否打开对应 Release，不会自动下载或替换文件。
@@ -46,13 +48,12 @@
 
 1. 退出游戏。
 2. 下载新 Release并核对 SHA-256。
-3. 将新包覆盖到游戏目录。
+3. 按页首说明备份旧加载器，再将完整新包解压到游戏目录。
 4. 从 Steam启动并在“检查更新”页面确认版本。
 
 玩家配置、会话和长期记忆位于 `%APPDATA%\LilithAI`，正常覆盖升级不会删除这些数据。
 升级包不会替换游戏存档。
 切换 Mod 语言不会翻译或复制已经存在的会话和玩家长期记忆。
-
 
 更新只替换游戏目录中的程序文件。API 密钥与全部预设配置保存在 `%APPDATA%\LilithAI\config.json`，聊天历史在 `sessions`，长期记忆在 `players`，游戏原生存档也不会被安装包覆盖。不要删除该用户数据目录；需要额外备份时可复制整个目录。
 
@@ -78,8 +79,7 @@
 
 - **Steam一直显示“停止”**：确认游戏、Node和媒体桥接是否仍在任务管理器中；附上脱敏后的 BepInEx日志报告问题。
 - **Mod设置打不开**：检查系统是否存在 `powershell.exe`，以及企业策略或安全软件是否阻止脚本和 WinForms。
-- **首次启动很慢**：BepInEx首次生成 IL2CPP缓存属于正常情况。
-- **日志提示正在下载 Unity base libraries**：正常发布包已经包含 `BepInEx/unity-libs/2021.3.45.zip`。如果仍尝试下载，请重新下载完整ZIP并核对SHA-256，确认该文件没有被安全软件删除。
+
 - **没有AI回复**：先在 Mod设置中测试 API连接，并确认模型名称、Base URL和接口类型。
 - **Gemini 无法连接**：确认地区、API Key、Base URL 和可选代理；代理不能包含用户名或密码，也不能使用 SOCKS 地址。
 - **搜索后没有独立窗口**：只有模型实际调用 Google Search 时才会打开；若已调用，检查 WebView2 Runtime、默认浏览器和安全软件是否拦截 `LilithGroundingViewer.exe`。

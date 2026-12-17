@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using System.Text;
 
 namespace LilithMod;
@@ -19,7 +18,7 @@ internal static class ChatFocusController
 {
     public static IChatFocusController Create()
     {
-        return OperatingSystem.IsWindows()
+        return Environment.OSVersion.Platform == PlatformID.Win32NT
             ? new WindowsChatFocusController()
             : new NoopChatFocusController();
     }
@@ -40,7 +39,6 @@ internal static class ChatFocusController
     }
 }
 
-[SupportedOSPlatform("windows")]
 internal sealed class WindowsChatFocusController : IChatFocusController
 {
     private const int GwlExStyle = -20;
@@ -142,7 +140,7 @@ internal sealed class WindowsChatFocusController : IChatFocusController
 
     private static IntPtr FindUnityWindow()
     {
-        uint processId = (uint)Environment.ProcessId;
+        uint processId = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
         IntPtr best = IntPtr.Zero;
         int bestScore = -1;
         EnumWindows((window, _) =>
@@ -156,17 +154,17 @@ internal sealed class WindowsChatFocusController : IChatFocusController
             string className = WindowClass(window);
             string title = WindowTitle(window);
             int score = 0;
-            if (className.Contains("UnityWndClass", StringComparison.OrdinalIgnoreCase))
+            if (className.IndexOf("UnityWndClass", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 score += 100;
             }
-            if (title.Contains("NOexistenceN", StringComparison.OrdinalIgnoreCase)
-                || title.Contains("Lilith", StringComparison.OrdinalIgnoreCase))
+            if (title.IndexOf("NOexistenceN", StringComparison.OrdinalIgnoreCase) >= 0
+                || title.IndexOf("Lilith", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 score += 30;
             }
-            if (className.Contains("ConsoleWindowClass", StringComparison.OrdinalIgnoreCase)
-                || title.Contains("BepInEx", StringComparison.OrdinalIgnoreCase))
+            if (className.IndexOf("ConsoleWindowClass", StringComparison.OrdinalIgnoreCase) >= 0
+                || title.IndexOf("BepInEx", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 score -= 200;
             }

@@ -4,14 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Newtonsoft.Json.Linq;
 
 namespace LilithMod;
 
-[SupportedOSPlatform("windows")]
 internal static class MusicAppLauncher
 {
     private const int SwRestore = 9;
@@ -74,10 +71,9 @@ internal static class MusicAppLauncher
                 return ExternalMusicPlayer.QqMusic;
             }
 
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(configPath));
-            if (document.RootElement.TryGetProperty("music", out JsonElement music)
-                && music.TryGetProperty("preferred_player", out JsonElement preferred)
-                && MusicPlayerLocator.TryParseConfigKey(preferred.GetString(), out ExternalMusicPlayer player))
+            var root = JObject.Parse(File.ReadAllText(configPath));
+            if (root["music"]?["preferred_player"] is JToken preferred
+                && MusicPlayerLocator.TryParseConfigKey(preferred.ToString(), out ExternalMusicPlayer player))
             {
                 return player;
             }
@@ -147,7 +143,7 @@ internal static class MusicAppLauncher
             {
                 try
                 {
-                    helper?.Kill(true);
+                    helper?.Kill();
                 }
                 catch
                 {
@@ -166,7 +162,7 @@ internal static class MusicAppLauncher
     }
 
     private static string PowerShellLiteral(string value) =>
-        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+        "'" + value.Replace("'", "''") + "'";
 
     private static bool StartThroughWindowsShell(string path)
     {
@@ -262,8 +258,8 @@ internal static class MusicAppLauncher
             {
                 return string.Empty;
             }
-            JsonNode? root = JsonNode.Parse(File.ReadAllText(configPath));
-            return root?["music"]?["player_paths"]?[MusicPlayerLocator.ConfigKey(player)]?.GetValue<string>()
+            JToken? root = JToken.Parse(File.ReadAllText(configPath));
+            return root?["music"]?["player_paths"]?[MusicPlayerLocator.ConfigKey(player)]?.ToString()
                 ?? string.Empty;
         }
         catch
@@ -278,15 +274,15 @@ internal static class MusicAppLauncher
         {
             string configPath = ConfigPath();
             Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
-            JsonObject root = File.Exists(configPath)
-                ? JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject ?? new JsonObject()
-                : new JsonObject();
-            JsonObject music = root["music"] as JsonObject ?? new JsonObject();
-            JsonObject paths = music["player_paths"] as JsonObject ?? new JsonObject();
+            JObject root = File.Exists(configPath)
+                ? JToken.Parse(File.ReadAllText(configPath)) as JObject ?? new JObject()
+                : new JObject();
+            JObject music = root["music"] as JObject ?? new JObject();
+            JObject paths = music["player_paths"] as JObject ?? new JObject();
             paths[MusicPlayerLocator.ConfigKey(player)] = path;
             music["player_paths"] = paths;
             root["music"] = music;
-            File.WriteAllText(configPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(configPath, root.ToString());
         }
         catch (Exception error)
         {

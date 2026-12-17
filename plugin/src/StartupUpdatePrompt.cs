@@ -1,11 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 
 namespace LilithMod;
 
-[SupportedOSPlatform("windows")]
 internal static class StartupUpdatePrompt
 {
     private const uint MbYesNo = 0x00000004;
@@ -17,7 +15,7 @@ internal static class StartupUpdatePrompt
 
     internal static void Show(string latestVersion, string releaseUrl)
     {
-        if (!OperatingSystem.IsWindows()
+        if (Environment.OSVersion.Platform != PlatformID.Win32NT
             || !UpdateReleaseUrl.TryParse(releaseUrl, out Uri? trustedRelease)
             || trustedRelease is null)
         {
